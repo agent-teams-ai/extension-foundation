@@ -4,6 +4,7 @@ import { Effect, Option } from "effect"
 import type { Access, Failures, ObjectId, Rights, States, StateRef, ValueFailure } from "../ports/neighbours.ts"
 
 export interface Guard {
+  readonly revocation: (key: { readonly area: string; readonly plugin: string }) => number
   readonly states: States
   readonly rights: Rights
   readonly access: Access

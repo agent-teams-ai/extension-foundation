@@ -27,6 +27,7 @@ export interface Cause {
   readonly subject: Subject
 }
 export interface StateRef {
+  readonly installation?: { readonly installationId: string; readonly data: string }
   readonly key: PluginKey
   readonly state: string
   readonly subject: Subject
@@ -51,17 +52,24 @@ export type ValueFailure = EffectCause.YieldableError & {
   readonly target: string
   readonly problems: readonly string[]
 }
+/** Only the state owner can identify malformed persisted data for a checked binding. */
+export type StateCorruptionFailure = EffectCause.YieldableError & {
+  readonly _tag: "StateCorrupt"
+  readonly target: string
+}
 export type CallFailure = EffectCause.YieldableError & {
   readonly _tag: "CallFailed"
   readonly code: string
   readonly retry: "after-grant" | "never" | "later"
 }
 
+export interface ResolvedState { readonly ref: StateRef & { readonly installation: { readonly installationId: string; readonly data: string } }; readonly object?: ObjectId }
 export interface States {
-  readonly read: (ref: StateRef) => Effect.Effect<StateValue, StorageFailure | ValueFailure>
+  readonly resolve: (ref: StateRef) => Effect.Effect<ResolvedState, StorageFailure | ValueFailure>
+  readonly read: (ref: StateRef) => Effect.Effect<StateValue, StorageFailure | ValueFailure | StateCorruptionFailure>
   readonly write: (
     ref: StateRef,
-    change: { readonly value: Json; readonly activity: string; readonly expected?: number },
+    change: { readonly value: Json; readonly activity: string; readonly expected?: number; readonly authorize?: () => Effect.Effect<void, StorageFailure | ValueFailure> },
   ) => Effect.Effect<StateValue, StorageFailure | ValueFailure | RevisionFailure>
   readonly watch: (
     ref: StateRef,
@@ -97,3 +105,5 @@ export interface Failures {
   readonly value: (target: string, problems: readonly string[]) => ValueFailure
   readonly call: (code: string, retry: CallFailure["retry"]) => CallFailure
 }
+
+export interface Changes { readonly changes: (area: string, listener: () => void) => Effect.Effect<void, never, Scope.Scope> }

@@ -1,6 +1,5 @@
 import { Clock, Deferred, Effect, Semaphore } from "effect"
-import type { Scope } from "effect"
-import { LONGEST_DELAY, retryDelay } from "../../domain/retry-times.ts"
+import type { Fiber, Scope } from "effect"
 import { isHeld, keyParts, parseEventRecord } from "../../domain/event-record.ts"
 import type { EventRecord } from "../../domain/event-record.ts"
 import type { Neighbours } from "../operation/context.ts"
@@ -8,6 +7,9 @@ import type { Matches } from "../operation/values.ts"
 import type { History } from "../ports/history.ts"
 import type { Storage, StoredRecord } from "../ports/storage.ts"
 import type { Sets } from "../use-cases/refresh-actions.ts"
+import type { RootLifetime } from "../ports/lifetime.ts"
+import { keep } from "./event-persistence.ts"
+export { keep } from "./event-persistence.ts"
 
 export const WAITING_LIMIT = 1_000
 export const CASCADE_LIMIT = 1_000
@@ -25,6 +27,8 @@ export interface Lanes {
 }
 
 export interface EventEnv extends Neighbours {
+  readonly now: () => number
+  readonly rootLifetime: RootLifetime
   readonly sets: Sets
   readonly applicationEvents: ReadonlyMap<string, Matches>
   readonly newActivity: () => string
@@ -33,6 +37,7 @@ export interface EventEnv extends Neighbours {
   readonly history: History
   /** Where the sleepers and the saving again live. */
   readonly scope: Scope.Scope
+  readonly stop: () => Promise<void>
 }
 
 /** `sleeping` waits for its time; `parked`, for the next plan and not counted as waiting: held or stopped. */
@@ -51,10 +56,18 @@ export interface Open {
   /** Changes of one record are saved one after another. */
   readonly lock: Semaphore.Semaphore
   /** Done with `false` when the first save of the event failed. */
-  readonly stored: Deferred.Deferred<boolean>
+  stored: Deferred.Deferred<boolean>
   revision: number | "absent"
   unsaved: boolean
   retrying: boolean
+  version: number
+  retired: number
+  readonly release: (count: number) => void
+  saving?: Fiber.Fiber<void>
+  initializing: boolean
+  conflicted: boolean
+  /** Initial persistence recovery uses the same per-record retry owner as acknowledgements. */
+  recover?: Effect.Effect<void>
 }
 
 export interface Area {
@@ -66,115 +79,28 @@ export interface Area {
   loaded: boolean
   /** A fiber tries to load again. */
   loading: boolean
+  closed: boolean
+  reading?: { readonly promise: Promise<readonly StoredRecord[]>; readonly touched: Set<string>; pending: boolean }
   wake: () => void
 }
 
-export interface Root {
-  total: number
-  pending: number
-  readonly plugins: Set<string>
-}
-
-const rootKey = (area: string, root: string): string => `${area}\n${root}`
-
-/** The cascade counters: kept while anything of their root waits or runs. */
-export const roots = () => {
-  const open = new Map<string, Root>()
-  const get = (area: string, root: string): Root =>
-    open.get(rootKey(area, root)) ?? { total: 0, pending: 0, plugins: new Set<string>() }
-  const hold = (area: string, root: string, found: Root, count: number): void => {
-    found.pending += count
-    open.set(rootKey(area, root), found)
-  }
-  const release = (area: string, root: string, count: number): void => {
-    const found = open.get(rootKey(area, root))
-    if (found !== undefined) {
-      found.pending -= count
-      if (found.pending <= 0) {
-        open.delete(rootKey(area, root))
-      }
-    }
-  }
-  return { get, hold, release }
-}
-
-export type Roots = ReturnType<typeof roots>
+export type Roots = RootLifetime
 
 export const recordOf = ({ record, waiting }: Open): EventRecord => ({
   ...record,
   waiting: Object.fromEntries([...waiting].map(([id, { tries, next }]) => [id, { tries, next }])),
 })
 
-/** `saved` holds the deliveries of the moment the write began; `removed`: nothing is left of the event. */
-type Written = "saved" | "removed" | "failed"
-
-const write = async (storage: Storage, open: Open): Promise<Written> => {
-  // Read once: a delivery may end while the storage works, and its own save follows.
-  const empty = open.waiting.size === 0
-  if (empty) {
-    if (open.revision === "absent" || (await storage.remove("events", open.key, open.revision))) {
-      return "removed"
-    }
-  } else {
-    const saved = await storage.save({ kind: "events", key: open.key, value: recordOf(open), expected: open.revision })
-    if (saved.saved) {
-      open.revision = saved.revision
-      return "saved"
-    }
-  }
-  // An earlier write may have arrived although its answer was lost: the next try has the true revision.
-  const current = await storage.read("events", open.key)
-  open.revision = current?.revision ?? "absent"
-  return current === undefined && empty ? "removed" : "failed"
-}
-
-const persist = (env: EventEnv, area: Area, open: Open): Effect.Effect<void> =>
-  Effect.uninterruptible(
-    open.lock.withPermit(
-      Effect.suspend(() => {
-        if (area.open.get(open.key) !== open) {
-          return Effect.void
-        }
-        return Effect.tryPromise(() => write(env.storage, open)).pipe(
-          Effect.orElseSucceed((): Written => "failed"),
-          Effect.map((written) => {
-            open.unsaved = written === "failed"
-            if (written === "removed") {
-              area.open.delete(open.key)
-            }
-            return written
-          }),
-        )
-      }),
-    ),
-  )
-
-// The plugin does not run again for this: only the save is repeated.
-const saveAgain = (env: EventEnv, area: Area, open: Open): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    for (let tries = 1; open.unsaved; tries += 1) {
-      yield* Effect.sleep(retryDelay(tries) ?? LONGEST_DELAY)
-      yield* persist(env, area, open)
-    }
-    open.retrying = false
-  })
-
-/** Saves a changed record, and again later for as long as the storage fails. */
-export const keep = (env: EventEnv, area: Area, open: Open): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    yield* persist(env, area, open)
-    if (open.unsaved && !open.retrying) {
-      open.retrying = true
-      yield* Effect.forkIn(saveAgain(env, area, open), env.scope)
-    }
-  })
-
 /** Parks what an idle plugin holds back, lets the rest go on, and drops what was held for too long. */
-export const applyIdle = (env: EventEnv, counters: Roots, area: Area): Effect.Effect<void> =>
+export const applyIdle = (env: EventEnv, _counters: Roots, area: Area): Effect.Effect<void> =>
   Effect.gen(function* () {
+    if (area.closed) {
+      return
+    }
     const idle = env.sets.get(area.name)?.idle ?? new Set<string>()
     const now = yield* Clock.currentTimeMillis
     for (const open of area.open.values()) {
+      if (open.conflicted) { continue }
       let dropped = false
       for (const [contribution, entry] of open.waiting) {
         if (entry.phase !== "sleeping" && entry.phase !== "parked") {
@@ -187,7 +113,7 @@ export const applyIdle = (env: EventEnv, counters: Roots, area: Area): Effect.Ef
         }
         if (held && now - open.record.at > HELD_MILLIS) {
           open.waiting.delete(contribution)
-          counters.release(area.name, open.record.cause.root, 1)
+          open.retired += 1
           const activity = env.newActivity()
           yield* env.diagnostics.record(area.name, { code: "event-dropped", contribution, activity })
           dropped = true
@@ -200,7 +126,7 @@ export const applyIdle = (env: EventEnv, counters: Roots, area: Area): Effect.Ef
   })
 
 // One synchronous step: a record that is open already, also one reserved by an `emit`, is not replaced.
-const restore = (counters: Roots, area: Area, found: StoredRecord): boolean => {
+export const restore = (counters: Roots, area: Area, found: StoredRecord): boolean => {
   const parts = keyParts(found.key)
   const parsed = parseEventRecord(found.value)
   if (parts === undefined || parsed === undefined) {
@@ -216,12 +142,12 @@ const restore = (counters: Roots, area: Area, found: StoredRecord): boolean => {
     ([id, { tries, next }]): [string, Entry] => [id, { tries, next, phase: "parked" }],
   )
   const [, name, id] = parts
-  const root = counters.get(area.name, record.cause.root)
-  root.total = Math.max(root.total, record.chain)
-  counters.hold(area.name, record.cause.root, root, entries.length)
+  counters.hold(area.name, record.cause.root, entries.length, { restored: record.chain })
   area.open.set(found.key, {
     key: found.key, name, id, record, stored, waiting: new Map(entries), lock: Semaphore.makeUnsafe(1),
     revision: found.revision, unsaved: false, retrying: false,
+    version: 0, retired: 0, initializing: false, conflicted: false,
+    release: (count) => { counters.release(area.name, record.cause.root, count) },
   })
   return true
 }

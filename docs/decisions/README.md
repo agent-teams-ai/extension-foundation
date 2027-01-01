@@ -11,6 +11,7 @@ summary: Canonical index of proposed, accepted, and superseded Extension Foundat
 ## Proposed decisions
 
 - [ADR-0031: Verified owner references in generated contracts](0031-verified-owner-references-in-generated-contracts.md)
+- [ADR-0032: Data-only advisory collection](0032-data-only-advisory-collection.md)
 
 ## Accepted decisions
 

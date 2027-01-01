@@ -1,5 +1,7 @@
+import { selectedValue } from "../records/selection.ts"
 import { Effect } from "effect"
 import { keyParts, prefixRange, recordKey } from "../../domain/record-key.ts"
+import { parseVacant } from "../../domain/selection-record.ts"
 import { parseInstallation } from "../../domain/records.ts"
 import type { StorageFailure } from "../ports/failures.ts"
 import type { Installation } from "../ports/installation.ts"
@@ -15,10 +17,11 @@ export function listInstallations(
     const broken: string[] = []
     for (const record of stored) {
       const parsed = parseInstallation(record.value)
+      if (parsed === undefined && parseVacant(record.value) !== undefined) {continue}
       if (parsed === undefined) {
         broken.push(keyParts(record.key).at(1) ?? record.key)
       } else {
-        items.push({ ...parsed, revision: record.revision })
+        items.push(selectedValue(parsed, record.revision))
       }
     }
     return { items, broken }

@@ -16,9 +16,10 @@ test("the first run comes after one interval, errors do not stop it, stop does",
       throw new CallFailed({ code: "failed", retry: "never" })
     },
   })
-  await scenario(seen, ({ running }) =>
+  await scenario(seen, ({ running, installations }) =>
     Effect.gen(function* () {
-      yield* running.start(installation(), manifest([every("1h")]), ports)
+      const initial = yield* installations.create(installation(), manifest([every("1h")]))
+      yield* running.start(initial, manifest([every("1h")]), ports)
       yield* TestClock.adjust("59 minutes")
       assert.equal(runs.length, 0)
       yield* TestClock.adjust("1 minute")
@@ -53,9 +54,10 @@ test("runs do not overlap, a missed run is not caught up and the deadline interr
       await gate.wait()
     },
   })
-  await scenario(seen, ({ running }) =>
+  await scenario(seen, ({ running, installations }) =>
     Effect.gen(function* () {
-      yield* running.start(installation(), manifest([every("1m")]), ports)
+      const initial = yield* installations.create(installation(), manifest([every("1m")]))
+      yield* running.start(initial, manifest([every("1m")]), ports)
       yield* TestClock.adjust("1 minute")
       assert.equal(started, 1)
       // Five minutes of one run: no second run beside it, then the deadline interrupts it.
@@ -65,7 +67,7 @@ test("runs do not overlap, a missed run is not caught up and the deadline interr
       assert.deepEqual([started, aborted], [1, 1])
       yield* TestClock.adjust("1 minute")
       assert.equal(started, 2)
-    }),
+    }).pipe(Effect.ensuring(Effect.sync(() => { gate.release() }))),
   )
 })
 
@@ -76,9 +78,10 @@ test("every contribution on the schedule runs on its own interval", async () => 
       runs.push(contribution)
     },
   })
-  await scenario(seen, ({ running }) =>
+  await scenario(seen, ({ running, installations }) =>
     Effect.gen(function* () {
-      yield* running.start(installation(), manifest([every("1m", "a"), every("1d", "b")]), ports)
+      const initial = yield* installations.create(installation(), manifest([every("1m", "a"), every("1d", "b")]))
+      yield* running.start(initial, manifest([every("1m", "a"), every("1d", "b")]), ports)
       yield* TestClock.adjust("1 minute")
       assert.deepEqual(runs, ["a"])
     }),
@@ -93,9 +96,10 @@ test("a run that fails with `unavailable` does not end the schedule", async () =
       throw new CallFailed({ code: "unavailable", retry: "never" })
     },
   })
-  await scenario(seen, ({ running }) =>
+  await scenario(seen, ({ running, installations }) =>
     Effect.gen(function* () {
-      yield* running.start(installation(), manifest([every("1m")]), ports)
+      const initial = yield* installations.create(installation(), manifest([every("1m")]))
+      yield* running.start(initial, manifest([every("1m")]), ports)
       yield* TestClock.adjust("3 minutes")
       assert.equal(runs, 3)
     }),

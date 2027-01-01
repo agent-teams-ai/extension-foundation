@@ -38,11 +38,12 @@ test("6: a failure between the manifest and the installation leaves no installat
   let failing = true
   const storage: PluginStorage = {
     ...inner,
-    save: async (record) => {
-      if (failing && record.kind === "installation") {
-        throw new Error("disk")
-      }
-      return inner.save(record)
+    installationSlots: {
+      ...inner.installationSlots,
+      compare: async (record) => {
+        if (failing) throw new Error("disk")
+        return inner.installationSlots.compare(record)
+      },
     },
   }
   await withFeature(storage, ({ installations }) =>
@@ -57,16 +58,19 @@ test("6: a failure between the manifest and the installation leaves no installat
   )
 })
 
-test("remove keeps a manifest only while another installation refers to it", async () => {
-  await withFeature(createMemoryStorage(), ({ installations }) =>
+test("removal returns before collection, which preserves every remaining installation reference", async () => {
+  await withFeature(createMemoryStorage(), ({ installations, archive }) =>
     Effect.gen(function* () {
       const first = installation("acme/a")
       const second = { ...installation("acme/b"), digest: first.digest }
       yield* installations.create(first, manifest)
       yield* installations.create(second, manifest)
       yield* installations.remove(first.key, 1)
+      yield* archive.collectManifests("team")
       yield* installations.manifest("team", first.digest)
       yield* installations.remove(second.key, 1)
+      yield* installations.manifest("team", first.digest)
+      yield* archive.collectManifests("team")
       assert.equal((yield* Effect.flip(installations.manifest("team", first.digest)))._tag, "NotFound")
     }),
   )
@@ -172,17 +176,24 @@ const changing = <T>(first: T, later: T) => {
 test("the key of a created installation names the record that was checked", async () => {
   await withFeature(createMemoryStorage(), ({ installations }) =>
     Effect.gen(function* () {
+      let areaReads = 0
+      let pluginReads = 0
       const area = changing("team", "other")
       const plugin = changing("acme/a", "acme/b")
       const key = {
         get area() {
+          areaReads += 1
           return area()
         },
         get plugin() {
+          pluginReads += 1
           return plugin()
         },
       }
-      yield* installations.create({ ...installation("acme/a"), key }, manifest)
+      const created = yield* installations.create({ ...installation("acme/a"), key }, manifest)
+      assert.equal(areaReads, 1)
+      assert.equal(pluginReads, 1)
+      assert.deepEqual(created.key, { area: "team", plugin: "acme/a" })
       const found = yield* installations.get({ area: "team", plugin: "acme/a" })
       assert.deepEqual(found?.key, { area: "team", plugin: "acme/a" })
       assert.equal(yield* installations.get({ area: "other", plugin: "acme/b" }), undefined)

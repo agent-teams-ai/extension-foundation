@@ -1,3 +1,4 @@
+import { reviewedInstall, reviewedRemoval, sendReviewed, type ReviewedStep } from "./reviewed.ts";
 // The scenarios of permissions, questions and history, from installed archives and in real processes.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -6,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { historyChecks } from "@extension-foundation/host/testing";
 import { pluginHistory } from "../src/db/history.ts";
-import { openDatabase } from "../src/db/orm.ts";
+import { closeDatabase, openDatabase } from "../src/db/orm.ts";
 import { repository } from "./build-plugins.ts";
 import { certificate, serve, type Server } from "./network.ts";
 import { conversation, installation, installOnce, request, result, session, withData, type Reply, type Request }
@@ -28,8 +29,8 @@ const archiveOf = (plugin: string, version = "1.0.0"): string => {
   assert.ok(built !== undefined, plugin);
   return built.archive;
 };
-const install = (plugin: string, version?: string): Request =>
-  request("install", { source: "file:" + archiveOf(plugin, version) });
+const install = (plugin: string, version?: string): ReviewedStep =>
+  reviewedInstall("file:" + archiveOf(plugin, version));
 const yes = (contribution: string, target: string, object: object | "every" = "every") =>
   ({ contribution, target, object, lasts: "always" });
 const allow = (plugin: string, ...grants: readonly object[]): Request => request("allow", { plugin, grants });
@@ -52,7 +53,7 @@ interface Activity { readonly started: { readonly target: string }; readonly res
 interface View { readonly plugin: string; readonly status: string; readonly problems: readonly { code: string }[] }
 
 type App = ReturnType<typeof conversation>;
-const ask = async <T>(app: App, one: Request): Promise<T> => result<T>(await app.send(one));
+const ask = async <T>(app: App, one: ReviewedStep): Promise<T> => result<T>(await sendReviewed(app, one));
 const titles = async (app: App): Promise<readonly string[]> =>
   (await ask<{ title: string }[]>(app, request("note.list"))).map(note => note.title);
 const questions = async (app: App): Promise<Questionnaire> => ask<Questionnaire>(app, request("questions"));
@@ -64,7 +65,7 @@ const refused = (reply: Reply | undefined, code: string, retry?: string): void =
   if (retry !== undefined) assert.equal(reply.error?.retry, retry);
 };
 /** Sends every request and expects each to succeed. */
-const all = async (app: App, ...requests: readonly Request[]): Promise<void> => {
+const all = async (app: App, ...requests: readonly ReviewedStep[]): Promise<void> => {
   for (const one of requests) await ask(app, one);
 };
 
@@ -80,7 +81,7 @@ const inApp = (body: (app: App) => Promise<void>, env: Readonly<Record<string, s
 const outside = (...servers: readonly Server[]) =>
   ({ NODE_EXTRA_CA_CERTS: certificate, NOTES_ALLOW: servers.map(server => server.origin).join(",") });
 /** `dave/sender` installed, allowed to send, with its address and its key saved. */
-const sender = (server: Server): readonly Request[] => [
+const sender = (server: Server): readonly ReviewedStep[] => [
   install("dave/sender"),
   request("saveSettings", { plugin: "dave/sender", values: { url: server.origin, key: "s3cret" },
     shown: { key: [server.origin] } }),
@@ -94,7 +95,7 @@ test("the history of the application keeps the promises of a history", async () 
     let count = 0;
     const checks = historyChecks(async () => {
       const orm = await openDatabase(join(data, String(count += 1)));
-      return { history: pluginHistory(orm), dispose: () => orm.close() };
+      return { history: pluginHistory(orm), dispose: () => closeDatabase(orm) };
     });
     for (const check of checks) await check.run();
   });
@@ -184,7 +185,7 @@ test("4: of two answers to one question the second finds it gone", () => inApp(a
 }));
 
 /** The plugins stay as they were installed; the application starts again with another list or other rules. */
-async function changed(before: readonly Request[], change: string,
+async function changed(before: readonly ReviewedStep[], change: string,
   body: (app: App) => Promise<void>): Promise<void> {
   await withData(async data => {
     await running(data, {}, app => all(app, ...before));
@@ -279,9 +280,9 @@ test("6: a manifest edited by hand is shown with its problems and not installed"
   await running(data, {}, async app => {
     for (const [plugin, code, edit] of cases) {
       const source = edited(join(data, code + Math.random()), plugin, edit);
-      const { problems } = await ask<{ problems: { code: string }[] }>(app, request("preview", { source }));
+      const { problems, preview } = await ask<{ preview: string; problems: { code: string }[] }>(app, request("preview", { source }));
       assert.ok(problems.some(problem => problem.code === code), JSON.stringify(problems));
-      refused(await app.send(request("install", { source })), "need-problems");
+      refused(await app.send(request("install", { preview, choice: "fresh" })), "need-problems");
     }
     assert.deepEqual(await ask(app, request("state")), []);
   });
@@ -380,7 +381,7 @@ test("8: an old name of another plugin cannot be claimed", () => withData(async 
       if (first !== undefined) first.renamedFrom = ["dave/sender/status"];
       return JSON.stringify(manifest);
     });
-    const installed = await app.send(request("install", { source }));
+    const installed = await sendReviewed(app, reviewedInstall(source));
     refused(installed, "bad-manifest");
     assert.match(JSON.stringify(installed.error?.detail), /"code":"foreign-name"/u);
     assert.deepEqual(await ask(app, run("dave/sender/status")), { ok: true });
@@ -391,9 +392,9 @@ test("8: an old name of another plugin cannot be claimed", () => withData(async 
 test("8: what would send where only reading is promised is not installed", () => inApp(async app => {
   await all(app, install("dave/sender"));
   const source = "file:" + archiveOf("eve/leak");
-  const { problems } = await ask<{ problems: { code: string }[] }>(app, request("preview", { source }));
+  const { problems, preview } = await ask<{ preview: string; problems: { code: string }[] }>(app, request("preview", { source }));
   assert.deepEqual(problems.map(problem => problem.code), ["read-only"]);
-  refused(await app.send(request("install", { source })), "need-problems");
+  refused(await app.send(request("install", { preview, choice: "fresh" })), "need-problems");
   assert.deepEqual(await ask(app, run("dave/sender/status")), { ok: true });
   assert.deepEqual(await titles(app), []);
 }));
@@ -420,7 +421,7 @@ test("10: nothing is sent when the history cannot open an activity", async () =>
 });
 
 const results = async (app: App): Promise<readonly string[]> =>
-  (await ask<Activity[]>(app, request("history", { plugin: "dave/sender" })))
+  (await ask<{ readonly activities: readonly Activity[] }>(app, request("history", { plugin: "dave/sender" }))).activities
     .filter(activity => activity.started.target === "host/http.request")
     .map(activity => activity.result);
 
@@ -498,11 +499,8 @@ test("13: a plugin of a removed name finds no grant, question or secret of the o
     await all(app, ...sender(server));
     await all(app, install("acme/projects"));
     refused(await app.send(task("a")), "denied");
-    const revisionOf = async (plugin: string) =>
-      (await ask<{ plugin: string; revision: number }[]>(app, request("state")))
-        .find(view => view.plugin === plugin)?.revision;
-    await all(app, request("remove", { plugin: "dave/sender", revision: await revisionOf("dave/sender") }),
-      request("remove", { plugin: "acme/projects", revision: await revisionOf("acme/projects") }),
+    await all(app, reviewedRemoval("dave/sender", "delete"),
+      reviewedRemoval("acme/projects", "delete"),
       install("dave/sender", "2.0.0"), install("acme/projects"));
     assert.deepEqual((await questions(app)).items, []);
     assert.deepEqual((await ask<Permissions>(app, request("permissions", { plugin: "dave/sender" }))).grants, []);
@@ -537,9 +535,7 @@ test("15: a consumer before its provider stays running when its needs stop fitti
       assert.notDeepEqual(eveNow.problems, []);
       refused(await app.send(eve("twice", "p1")), "denied", "never");
       assert.equal(await said(app, "escape", join(data, "still")), "done");
-      const acmeNow = (await ask<{ plugin: string; revision: number }[]>(app, request("state")))
-        .find(view => view.plugin === "acme/projects");
-      await all(app, request("remove", { plugin: "acme/projects", revision: acmeNow?.revision }));
+      await all(app, reviewedRemoval("acme/projects"));
       assert.deepEqual((await ask<View[]>(app, request("state"))).flatMap(view => view.problems), []);
       assert.deepEqual(await titles(app), []);
     });

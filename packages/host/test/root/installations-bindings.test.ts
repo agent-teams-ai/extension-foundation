@@ -5,6 +5,10 @@ import { createMemoryStorage } from "../../src/testing.ts"
 import { installationsBindings } from "../bindings/installations.ts"
 import { prepareFeature } from "../features/installations/support.ts"
 
+interface BindingRow { readonly module: string; readonly slot: string; readonly provider: string }
+const compareRows = (left: BindingRow, right: BindingRow): number =>
+  left.module.localeCompare(right.module) || left.slot.localeCompare(right.slot) || left.provider.localeCompare(right.provider)
+
 test("the installations modules are bound as written by hand", async () => {
   const result = await prepareFeature(Effect.succeed(createMemoryStorage()))
   assert.equal(result.status, "prepared")
@@ -20,6 +24,6 @@ test("the installations modules are bound as written by hand", async () => {
       })),
     )
     .filter(({ module }) => !module.includes("/test-root/"))
-    .toSorted((left, right) => left.module.localeCompare(right.module))
-  assert.deepEqual(bound, installationsBindings)
+    .toSorted(compareRows)
+  assert.deepEqual(bound, installationsBindings.toSorted(compareRows))
 })

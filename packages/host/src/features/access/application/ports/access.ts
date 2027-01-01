@@ -16,6 +16,7 @@ export interface AccessRequest {
   readonly input: Json
   readonly cause: Cause
   readonly caller?: Caller
+  readonly installationId?: string
   readonly takesPart?: true
 }
 export type Decision =
@@ -34,6 +35,7 @@ export interface TargetFacts {
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]
 }
 export interface AccessFacts {
+  readonly installations: readonly { readonly plugin: string; readonly installationId: string }[]
   readonly targets: readonly TargetFacts[]
   readonly contributions: readonly {
     readonly caller: Caller

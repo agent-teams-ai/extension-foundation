@@ -1,3 +1,4 @@
+import { unusedInstallationSlots } from "../../../src/features/installations/testing/storage.ts"
 import type { PluginStorage, StoredRecord } from "../../../src/features/installations/contracts/storage.ts"
 
 /** An in-memory `PluginStorage` whose writes can be made to fail. */
@@ -24,6 +25,7 @@ export const createStore = (): Store => {
     }
   }
   const store: Store = {
+    installationSlots: unusedInstallationSlots,
     down: false,
     losesAnswer: false,
     blind: false,

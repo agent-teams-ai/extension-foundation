@@ -8,6 +8,7 @@ export interface Caller {
   readonly contribution: string
 }
 export interface AccessRequest {
+  readonly installationId?: string
   readonly area: string
   readonly target: string
   readonly input: Json
@@ -37,11 +38,19 @@ export interface ContributionFacts {
   readonly uses: readonly NeedUse[]
 }
 export interface AccessFacts {
+  readonly installations: readonly { readonly plugin: string; readonly installationId: string }[]
   readonly targets: readonly TargetFacts[]
   readonly contributions: readonly ContributionFacts[]
 }
+/** The narrow projection of the Access owner's collection authority input. */
+export interface AuthorityRequest {
+  readonly area: string; readonly plugin: string; readonly root: string; readonly contribution: string
+  readonly installationId: string; readonly subject: AccessRequest["cause"]["subject"]
+}
 export interface Access {
-  readonly decide: (request: AccessRequest) => Effect.Effect<Decision>
+  /** Fail closed for collection when the product cannot observe rights changes. */
+  readonly authority?: (request: AuthorityRequest) => (() => boolean) | undefined
+  readonly decide: (request: AccessRequest, authority?: () => boolean) => Effect.Effect<Decision>
   readonly refresh: (area: string, facts: AccessFacts) => Effect.Effect<void>
 }
 export interface Capabilities {

@@ -38,12 +38,14 @@ export interface PlacedItem {
   readonly fields: { readonly [name: string]: Json }
 }
 export interface Actions {
-  readonly refresh: (
-    area: string,
-    active: readonly ActivePlugin[],
-    choices: Choices,
-    idle: ReadonlySet<string>,
-  ) => Effect.Effect<readonly Conflict[]>
+  readonly replacementEligible: (area: string, active: readonly ActivePlugin[], target: string, contribution: string) => boolean
+  readonly close: Effect.Effect<Report>
+  /** Builds one candidate and revokes superseded admissions before publication can await. */
+  readonly prepare: (area: string, active: readonly ActivePlugin[], choices: Choices, idle: ReadonlySet<string>) => {
+    readonly publish: Effect.Effect<readonly Conflict[]>
+  }
+  /** Resumes delivery only after the area change permit was released. */
+  readonly resume: (area: string) => Effect.Effect<void>
   readonly items: (area: string, place: string) => readonly PlacedItem[]
   readonly emit: (area: string, event: { readonly name: string; readonly id: string; readonly data: Json }, cause: Cause) => Effect.Effect<void, Failure>
 }
@@ -53,7 +55,7 @@ export interface Calls {
     readonly target: string
     readonly input: Json
     readonly cause: Cause
-  }) => Effect.Effect<Json, Failure>
+  }, expected?: { readonly input: string; readonly output: string }) => Effect.Effect<Json, Failure>
 }
 export interface RelationGraph<Relations> {
   readonly build: (active: readonly ActivePlugin[], choices: Choices) => Effect.Effect<Relations>

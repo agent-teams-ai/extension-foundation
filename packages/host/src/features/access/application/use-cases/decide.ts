@@ -2,7 +2,7 @@ import { Cause, Clock, Effect, Exit } from "effect"
 import type { AccessRequest, Decision } from "../ports/access.ts"
 import type { Draft } from "../ports/questions.ts"
 import { guarded } from "../decision/read.ts"
-import type { Env } from "../decision/run.ts"
+import type { Env, Run } from "../decision/run.ts"
 import { settle } from "../decision/settle.ts"
 
 /** Step 7: one question for each different thing that is missing. */
@@ -30,9 +30,9 @@ function refusal(env: Env, request: AccessRequest, why: {
   return Effect.as(Effect.ignore(record), { allowed: false, ...why })
 }
 
-export function decide(env: Env, request: AccessRequest): Effect.Effect<Decision> {
+export function decide(env: Env, request: AccessRequest, proof?: Run["proof"]): Effect.Effect<Decision> {
   return Effect.gen(function* () {
-    const settled = yield* settle(env, request)
+    const settled = yield* settle(env, request, proof)
     if (settled.kind === "refused") {
       return yield* refusal(env, request, { retry: "never", reason: settled.reason })
     }

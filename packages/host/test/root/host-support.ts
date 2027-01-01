@@ -1,10 +1,19 @@
+import { schedule } from "../../src/features/running/index.ts"
+import { nodeTransport, systemResolve } from "../../src/features/network/adapters/node-request.ts"
 import type { Json, Manifest, ManifestContribution, ManifestState } from "@extension-foundation/core"
-import { HostError, oneOwner, openHost } from "../../src/index.ts"
+import { HostError, oneOwner, openHost, snapshotPackage, verifiedResource } from "../../src/index.ts"
 import type {
   Area, Capabilities, Host, PackageSource, PluginFiles, PluginHistory, PluginStorage, Rights, SecretStore, Subject,
 } from "../../src/index.ts"
-import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from "../../src/testing.ts"
+import { createMemoryHistory, createMemorySecrets, createMemoryStorage, createMemoryStorageBacking } from "../../src/testing.ts"
 import { encode, packageBytes, sha256 } from "../features/packages/support.ts"
+
+/** The production adapters remain native Effect ports, including under TestClock. */
+export const nativeInputs = Object.freeze({
+  collections: { "extension-foundation/host/application-collections": [] },
+  schedule: { "extension-foundation/host/schedule-source": Object.freeze({ schedule }) },
+  networkSend: { "extension-foundation/host/network-send": Object.freeze({ send: nodeTransport({ resolve: systemResolve }) }) },
+})
 
 export const ann: Subject = { kind: "person", id: "ann" }
 export const place = "acme/a/tabs"
@@ -36,8 +45,8 @@ const shapes: Readonly<Record<string, Partial<Manifest>>> = {
 }
 
 /** The bytes of one test plugin; `extra` changes the manifest. */
-export const archiveOf = (plugin: string, extra: Partial<Manifest> = {}): Uint8Array => {
-  const files = { "logic/write.js": encode("export const run = () => null\n"), "views/tab.js": encode("export function mount() {}\n") }
+export const archiveOf = (plugin: string, extra: Partial<Manifest> = {}, extraFiles: Readonly<Record<string, Uint8Array>> = {}): Uint8Array => {
+  const files = { "logic/write.js": encode("export const run = () => null\n"), "views/tab.js": encode("export function mount() {}\n"), ...extraFiles }
   const inventory: Manifest["files"] = Object.entries(files).map(([path, bytes]): Manifest["files"][number] => ({
     path, digest: `sha256:${sha256(bytes)}`, size: bytes.length, purpose: path.startsWith("views/") ? "view" : "logic",
   }))
@@ -60,11 +69,13 @@ const run = async (input: { readonly text?: string }, ctx: Ctx) => {
 }
 
 export const memoryFiles = (): PluginFiles => {
-  const kept = new Set<string>()
+  const kept = new Map<string, ReadonlyMap<string, Uint8Array>>()
   return {
-    put: async (digest) => {
-      kept.add(digest)
+    put: async (contents) => {
+      const checked = snapshotPackage(contents)
+      kept.set(checked.digest, checked.files)
     },
+    read: async (file, signal) => verifiedResource(file, kept.get(file.packageDigest)?.get(file.path), signal),
     load: async (digest) => {
       if (!kept.has(digest)) {
         throw new Error("no such package")
@@ -87,17 +98,20 @@ export interface Data {
   readonly secrets: SecretStore
   /** The capabilities of the application; none by default. */
   readonly capabilities?: Capabilities
+  readonly applicationCollections?: readonly import("../../src/features/actions/index.ts").ApplicationCollection[]
   /** What the source `mem:<plugin>` answers. */
   readonly archives: Map<string, Uint8Array>
 }
 
-export const data = (): Data => ({
-  storage: createMemoryStorage(),
-  files: memoryFiles(),
-  history: createMemoryHistory(),
-  secrets: createMemorySecrets(),
-  archives: new Map(plugins.map((plugin) => [plugin, archiveOf(plugin)])),
-})
+export const data = (): Data & { readonly reopenStorage: () => PluginStorage } => {
+  const backing = createMemoryStorageBacking()
+  return {
+    storage: createMemoryStorage(backing),
+    reopenStorage: () => createMemoryStorage(backing),
+    files: memoryFiles(), history: createMemoryHistory(), secrets: createMemorySecrets(),
+    archives: new Map(plugins.map((plugin) => [plugin, archiveOf(plugin)])),
+  }
+}
 
 export const open = (given: Data): Promise<Host> => {
   const source: PackageSource = {
@@ -113,11 +127,17 @@ export const open = (given: Data): Promise<Host> => {
   return openHost({
     storage: given.storage, files: given.files, capabilities: given.capabilities ?? capabilities, sources: [source], rights: given.rights ?? oneOwner(ann.id),
     history: given.history, secrets: given.secrets,
+    ...(given.applicationCollections === undefined ? {} : { applicationCollections: given.applicationCollections }),
   })
 }
 
-export const install = async (area: Area, plugin: string) =>
-  area.install(await area.preview(`mem:${plugin}`), ann)
+export const install = async (area: Area, plugin: string, choice: "fresh" | "reuse" = "fresh") =>
+  area.install((await area.preview(`mem:${plugin}`, ann)).preview, ann, choice)
+
+export const remove = async (area: Area, plugin: string, choice: "keep" | "delete", by: Subject = ann) => {
+  const review = await area.previewRemoval(plugin, by)
+  return area.remove(review.preview, by, choice)
+}
 
 export const installAll = async (area: Area): Promise<void> => {
   for (const plugin of plugins) {

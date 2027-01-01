@@ -18,6 +18,7 @@ export const permissionSummaryModule = implement<PermissionSummaryPorts>()(permi
         const facts = accessFacts({
           plan,
           manifests,
+          installations: active.map(({ installation }) => ({ plugin: installation.key.plugin, installationId: installation.installationId })),
           applicationEvents: [],
           effects: (id) => known.get(id)?.effect,
           importance: (id) => known.get(id)?.importance ?? "important",

@@ -110,7 +110,7 @@ test("Host and Kit agree on one archive corpus and refusal leaves the consumer u
     storage: createMemoryStorage(), rights: oneOwner("package-corpus"),
     history: createMemoryHistory(), secrets: createMemorySecrets(),
     files: { put: async () => assert.fail("preview must not write plugin files"),
-      load: async () => assert.fail("preview must not load plugin code"), remove: async () => assert.fail("preview must not remove files") },
+      read: async () => assert.fail("preview must not read plugin resources"), load: async () => assert.fail("preview must not load plugin code"), remove: async () => assert.fail("preview must not remove files") },
     capabilities: { list: () => [], run: async () => assert.fail("preview must not invoke capabilities") } })
   try {
     const area = await host.area("package-corpus")
@@ -122,7 +122,7 @@ test("Host and Kit agree on one archive corpus and refusal leaves the consumer u
       await writeFile(join(folder, "package.json"), description)
       await writeFile(file, await entry.bytes())
       let outcome = "opened"
-      try { await area.preview(pathToFileURL(file).href) }
+      try { await area.preview(pathToFileURL(file).href, { kind: "person", id: "package-corpus" }) }
       catch (error) { assert.ok(error instanceof HostError); outcome = error.code }
       assert.equal(outcome, entry.expected, entry.name)
       const used = await useArchive(file, folder, entry.expected === "opened")

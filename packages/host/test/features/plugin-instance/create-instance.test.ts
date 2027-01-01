@@ -170,7 +170,7 @@ test("a nested call keeps the cause one level deeper and names the caller", asyn
   const instance = await instanceOf({
     contributes: [contribution({ uses: [{ id: "bob/history/list" }] })],
     ports: {
-      call: (caller, target, input, cause) => {
+      call: (caller, target, input, { cause }) => {
         seen.push({ caller, target, input, cause })
         return Effect.succeed([1])
       },

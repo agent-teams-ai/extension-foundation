@@ -1,3 +1,4 @@
+import { recordKey } from "../../domain/record-key.ts"
 import { Effect, RcMap } from "effect"
 import type { Scope } from "effect"
 import type { StorageFailure, ValueFailure } from "../ports/failures.ts"
@@ -12,6 +13,8 @@ export function watchState(
   listener: () => void,
 ): Effect.Effect<{ readonly read: () => StateValue }, StorageFailure | ValueFailure, Scope.Scope> {
   return Effect.gen(function* () {
+    const ownerKey = recordKey(ref.key.area, ref.key.plugin)
+    const epoch = states.memory.watchEpoch.get(ownerKey)
     const target = yield* findState(states, ref)
     const cell = yield* RcMap.get(states.memory.cells, target.key)
     // Under the permit no write of this process can slip between the reading and `current`.
@@ -23,16 +26,21 @@ export function watchState(
         return value
       }),
     )
-    const subscription: Subscription = { listener }
+    const subscription: Subscription = { listener, owner: { installationId: target.installation.installationId, generationId: target.installation.generationId, data: target.installation.data } }
     yield* Effect.acquireRelease(
-      Effect.sync(() => {
+      Effect.suspend(() => {
+        if (states.memory.watchEpoch.get(ownerKey) !== epoch) {return Effect.fail(states.records.failures.value(ref.state, ["watch invalidated"]))}
         cell.listeners.add(subscription)
+        return Effect.void
       }),
       () =>
         Effect.sync(() => {
           cell.listeners.delete(subscription)
         }),
     )
-    return { read: () => cell.current ?? first }
+    return { read: () => {
+      if (!cell.listeners.has(subscription)) {throw states.records.failures.value(ref.state, ["watch closed"])}
+      return cell.current ?? first
+    } }
   })
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import type { Json } from "@extension-foundation/core"
 import type { PluginFiles } from "../features/plugin-instance/contracts/files.ts"
+import { snapshotPackage, verifiedResource } from "../features/plugin-instance/adapters/verified-files.ts"
 import { isJson, record } from "./plan.ts"
 import { loadBuiltBytes } from "./load-bytes.ts"
 
@@ -43,7 +44,8 @@ export function trialFiles(changed: Changed): PluginFiles {
   const incarnation = randomUUID()
   const kept = new Map<string, ReadonlyMap<string, Uint8Array>>()
   return {
-    put: async (digest, files) => { kept.set(digest, new Map(files)) },
+    put: async (contents) => { const snapshot = snapshotPackage(contents); kept.set(snapshot.digest, snapshot.files) },
+    read: async (file, signal) => verifiedResource(file, kept.get(file.packageDigest)?.get(file.path), signal),
     load: async (digest, path) => {
       const bytes = kept.get(digest)?.get(path)
       if (bytes === undefined) { throw new Error("trial module is absent") }

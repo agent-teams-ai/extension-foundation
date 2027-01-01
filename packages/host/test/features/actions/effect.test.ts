@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import type { EffectKind, ManifestOperation, NeedUse } from "@extension-foundation/core"
 import { Effect } from "effect"
-import { effectOf } from "../../../src/features/actions/domain/effect-rank.ts"
+import { effectOf, effectOfUses } from "../../../src/features/actions/domain/effect-rank.ts"
 import type { Participant, PlannedOperation } from "../../../src/features/actions/domain/participants.ts"
 import { fail } from "./behaviors.ts"
 import { contribution, operation } from "./manifests.ts"
@@ -19,7 +19,7 @@ const who = (...ids: readonly string[]): Participant => ({
 const planned = (
   declared: Partial<ManifestOperation> = {},
   extra: Partial<PlannedOperation> = {},
-): PlannedOperation => ({ declared: operation("acme/app/op", declared), checks: [], wraps: [], ...extra })
+): PlannedOperation => ({ declared: operation("acme/app/op", declared), checks: [], wraps: [], collects: [], ...extra })
 
 const capabilities: Record<string, EffectKind> = { "a/read": "read", "a/send": "send" }
 
@@ -58,4 +58,13 @@ test("an operation that sends is strict: a broken wrapper stops it", async () =>
   )
   assert.deepEqual(error.detail, { reason: "wrapper-failed" })
   assert.deepEqual(runs(state, "acme/app/h"), [])
+})
+
+
+test("a collection cannot invoke a read operation with independent effectful reactors", () => {
+  const nested = planned({ readOnly: true })
+  const observer = { ...who(), action: "observe" as const, target: "acme/app/op" }
+  const sources = { operations: new Map([["acme/app/op", nested]]), observers: new Map([["acme/app/op", [observer]]]),
+    capability: (id: string) => capabilities[id] }
+  assert.equal(effectOfUses(uses("acme/app/op"), sources), "run")
 })

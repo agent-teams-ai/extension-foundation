@@ -8,6 +8,11 @@ export interface Activity {
   readonly objects: readonly ObjectRef[]
 }
 
+/** The cursor binds the whole query, including its owning area. */
+export const activityScope = (filter: {
+  readonly area: string; readonly plugin?: string; readonly object?: ObjectRef; readonly before?: number
+}): string => JSON.stringify([filter.area, filter.plugin ?? null, filter.object?.type ?? null, filter.object?.id ?? null, filter.before ?? null])
+
 const unique = (objects: readonly ObjectRef[]): readonly ObjectRef[] => [
   ...new Map(objects.map((object) => [JSON.stringify(objectCopy(object)), object])).values(),
 ]
@@ -27,7 +32,7 @@ export function joinActivities(
       ends.set(line.activity, line)
     }
   }
-  return starts.toSorted((left, right) => right.at - left.at).slice(0, limit).map((started) => {
+  return starts.toSorted((left, right) => right.at - left.at || (left.activity < right.activity ? 1 : left.activity > right.activity ? -1 : 0)).slice(0, limit).map((started) => {
     const finished = ends.get(started.activity)
     return {
       started,

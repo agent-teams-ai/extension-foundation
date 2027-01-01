@@ -40,7 +40,8 @@ test("closed platform registry rejects invented roles, directory grants, duplica
   const row = layout.surfaces.at(0);
   assert.ok(row);
   const invalid = [
-    { ...layout, extra: true }, { ...layout, surfaces: [{ ...row, role: "anything" }] },
+    { ...layout, extra: true }, { ...layout, surfaces: [{ ...row, id: "client.test" }] }, { ...layout, surfaces: [{ ...row, role: "anything" }] },
+    { ...layout, surfaces: [{ id: row.id, role: row.role, files: row.files, entrypoints: row.entrypoints }] },
     { ...layout, surfaces: [{ ...row, files: ["src/client"] }] },
     { ...layout, surfaces: [{ ...row, files: ["src/features/connections/contracts/messages.ts"] }] },
     { ...layout, surfaces: [row, { ...row, id: "other" }] },
@@ -53,11 +54,11 @@ test("closed platform registry rejects invented roles, directory grants, duplica
 
 test("fixed client test role has one actual source owner and stays development-only", () => {
   const row = { id: "client", role: "fixed-feature" as const, files: ["src/client/composition/client.factory.ts"],
-    entrypoints: ["src/client/composition/client.factory.ts"], tests: [{ id: "feature.client.test", root: "test/features/client" }] };
+    entrypoints: ["src/client/composition/client.factory.ts"], tests: [{ id: "client.test", root: "test/features/client" }] };
   const fixed = { ...entry, platformLayout: { ...layout, surfaces: [row] } };
   const boundary = { ...client, roots: ["packages/host/src/client/composition/client.factory.ts"],
     entrypoints: ["packages/host/src/client/composition/client.factory.ts"] };
-  const testBoundary = { id: "package.extension.host.feature.client.test", dependencyMode: "development",
+  const testBoundary = { id: "package.extension.host.client.test", dependencyMode: "development",
     roots: ["packages/host/test/features/client"], entrypoints: [], allow: { ...closed, boundaries: [client.id] } };
   const actual = [...boundary.roots, "packages/host/test/features/client/lifetime.test.ts"];
   assert.deepEqual(platformSurfaceBoundaryErrors(fixed, actual, [boundary, testBoundary], [client.id]).errors, []);

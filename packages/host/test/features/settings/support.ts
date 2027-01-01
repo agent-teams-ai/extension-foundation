@@ -1,12 +1,20 @@
+import { installationOf } from "../../../src/features/installations/testing/installation.ts"
+import { unusedInstallationSlots } from "../../../src/features/installations/testing/storage.ts"
 import type { Manifest, ManifestSetting } from "@extension-foundation/core"
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
 import { Context, Effect } from "effect"
+import type { InstallationCustody } from "../../../src/features/installations/contracts/custody.ts"
+import type { Archive, Archived } from "../../../src/features/installations/contracts/archive.ts"
+import type { InstallationSlot } from "../../../src/features/installations/contracts/selection.ts"
+import type { PendingSwitch } from "../../../src/features/installations/contracts/selection.ts"
 import type { Installations } from "../../../src/features/installations/contracts/installations.ts"
 import type { PluginStorage } from "../../../src/features/installations/contracts/storage.ts"
 import type { Subject } from "../../../src/features/installations/contracts/subject.ts"
 import {
+  ArchiveContract,
+  InstallationCustodyContract,
   InstallationsContract,
   PluginSettingsContract,
   PluginStorageContract,
@@ -46,6 +54,7 @@ export function createMemoryStorage(): PluginStorage {
   const found = (id: string, record: { readonly revision: number; readonly text: string }) =>
     ({ key: id, revision: record.revision, value: JSON.parse(record.text) })
   return {
+    installationSlots: unusedInstallationSlots,
     read: async (kind, id) => {
       const record = records.get(at(kind, id))
       return record === undefined ? undefined : found(id, record)
@@ -79,15 +88,15 @@ export function trackedSecrets() {
     put: async (ref, value) => {
       fail("put", value)
       await inner.put(ref, value)
-      refs.add(ref)
+      if (await inner.get(ref) !== undefined) refs.add(ref)
     },
     get: async (ref) => {
       fail("get")
       return await inner.get(ref)
     },
-    remove: async (ref) => {
+    remove: async (ref, completion) => {
       fail("remove")
-      await inner.remove(ref)
+      await inner.remove(ref, completion)
       refs.delete(ref)
     },
   }
@@ -113,18 +122,27 @@ export class Roots extends Context.Service<Roots, { readonly feature: { readonly
 ) {}
 
 export interface World {
+  readonly custody?: InstallationCustody
   settings: readonly ManifestSetting[]
+  archived?: Archived
+  slot?: InstallationSlot
+  pending?: PendingSwitch
   installed: boolean
+  installationId: string
+  installationRevision: number
   readonly storage: PluginStorage
   readonly secrets: ReturnType<typeof trackedSecrets>
 }
 
 export const world = (settings: readonly ManifestSetting[], storage = createMemoryStorage()): World =>
-  ({ settings, installed: true, storage, secrets: trackedSecrets() })
+  ({ settings, installed: true, installationId: "test-installation", installationRevision: 1, storage, secrets: trackedSecrets() })
 
 const installationsOf = (given: World): Installations => ({
+  pending: () => Effect.die("unexpected pending inventory"),
+  observe: () => given.slot === undefined ? Effect.die("unexpected slot read") : Effect.succeed(given.slot), reserve: () => Effect.die("unused"), reserveAdmitted: () => Effect.die("unused"), resume: () => Effect.die("unused"),
+  complete: () => Effect.die("unused"), completeAdmitted: () => Effect.die("unused"), outcome: () => Effect.die("unused"),
   get: (plugin) => Effect.sync(() => given.installed
-    ? { key: plugin, revision: 1, version: "1.0.0", digest: "sha256:notes", source: "test", enabled: true, runsAs: ann }
+    ? installationOf({ key: plugin, installationId: given.installationId, revision: given.installationRevision, ...(given.pending === undefined ? {} : { pending: given.pending }), digest: "sha256:notes", runsAs: ann })
     : undefined),
   manifest: () => Effect.sync(() => manifestOf(given.settings)),
   list: () => Effect.die(new Error("unexpected list")),
@@ -135,6 +153,15 @@ const installationsOf = (given: World): Installations => ({
   saveChoices: () => Effect.die(new Error("unexpected saveChoices")),
 })
 
+export const identityCustody: InstallationCustody = {
+  cleanupRejected: () => Effect.die("unexpected rejected cleanup in settings fixture"),
+  requestCollection: () => { throw new Error("unexpected collection request") },
+  collection: () => { throw new Error("unexpected collection observation") },
+  collected: () => { throw new Error("unexpected collection acknowledgement") },
+  share: (_key, use) => use, change: (_key, use) => use, admission: () => Symbol.for("test/settings"),
+  holds: () => [], retain: () => Effect.void, claimStage: () => Effect.void, manifests: (_area, use) => use,
+}
+
 export const prepareFeature = (given: World) => {
   const installations = installationsOf(given)
   const storage = implement<SettingsPorts>()(provider("storage", [PluginStorageContract.provide()]), () =>
@@ -143,11 +170,20 @@ export const prepareFeature = (given: World) => {
       Effect.succeed({ instance: given.secrets.store, capabilities: { [SecretStoreContract.id]: given.secrets.store } }))
   const lookup = implement<SettingsPorts>()(provider("installations", [InstallationsContract.provide()]), () =>
       Effect.succeed({ instance: installations, capabilities: { [InstallationsContract.id]: installations } }))
+  const custody = implement<SettingsPorts>()(provider("custody", [InstallationCustodyContract.provide()]), () =>
+    Effect.succeed({ instance: {}, capabilities: { "extension-foundation/host/installation-custody": given.custody ?? identityCustody } }))
+  const archive: Archive = {
+    get: () => Effect.sync(() => given.archived), list: () => Effect.die("unused"), put: () => Effect.die("unused"),
+    remove: () => Effect.die("unused"), beginDelete: () => Effect.die("unused"),
+    collectManifests: () => Effect.die("unused"), saveManifest: () => Effect.die("unused"),
+  }
+  const archived = implement<SettingsPorts>()(provider("archive", [ArchiveContract.provide()]), () =>
+    Effect.succeed({ instance: archive, capabilities: { "extension-foundation/host/archive": archive } }))
   const root = implement<SettingsPorts>()(rootDeclaration, (dependencies) =>
     Effect.succeed({ instance: dependencies, capabilities: {} }))
   return effectFor<SettingsPorts>().prepare({
     profileId: "extension-foundation/host/settings/test",
-    modules: [storage, secrets, lookup, group("extension-foundation/host/test", [settingsGroup, root])],
+    modules: [storage, secrets, lookup, custody, archived, group("extension-foundation/host/test", [settingsGroup, root])],
     roots: { feature: root },
   })
 }

@@ -80,6 +80,7 @@ export interface Setup {
 
 export const origin = (extra: Partial<RequestOrigin> = {}): RequestOrigin & { readonly activity: string } => ({
   activity: "activity",
+  installationId: "test-installation",
   area: "area",
   subject: { kind: "person", id: "ann" },
   caller: { plugin: "acme/sender", version: "1.0.0", contribution: "acme/sender/send" },

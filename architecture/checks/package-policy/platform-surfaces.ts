@@ -38,16 +38,16 @@ export function platformLayoutErrors(value: unknown, policy: unknown, features: 
   const tests = new Set<string>();
   for (const row of value.surfaces) {
     if (!keys(row, ["id", "role", "files", "entrypoints", "tests"]) || !name(row.id) || ids.has(row.id) ||
-        row.id === "composition" || row.id === "test-support" || row.id.startsWith("feature.") ||
+        row.id === "composition" || row.id === "test-support" || row.id.startsWith("feature.") || row.id.endsWith(".test") ||
         !roles.includes(String(row.role)) || !strings(row.files) || row.files.length === 0 ||
         !row.files.every(file => source(file) && !files.has(file)) || !strings(row.entrypoints) || row.entrypoints.length === 0 ||
         !row.entrypoints.every(file => (row.files as string[]).includes(file)) || !Array.isArray(row.tests)) return invalid;
     ids.add(row.id);
     row.files.forEach(file => files.add(file));
     for (const test of row.tests) {
-      if (!keys(test, ["id", "root"]) || typeof test.id !== "string" || !/^feature\.[a-z0-9-]+\.test$/.test(test.id) ||
+      if (!keys(test, ["id", "root"]) || typeof test.id !== "string" || !/^[a-z0-9.-]+\.test$/.test(test.id) ||
           typeof test.root !== "string" || !/^test\/features\/[a-z0-9-]+$/.test(test.root) || tests.has(test.id) ||
-          test.id !== `feature.${test.root.slice("test/features/".length)}.test` ||
+          test.id !== `${row.id}.test` || test.root !== `test/features/${row.id}` ||
           features.includes(test.root.slice("test/features/".length))) return invalid;
       tests.add(test.id);
     }

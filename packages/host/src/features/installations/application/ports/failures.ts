@@ -18,8 +18,18 @@ export type ValueFailure = Cause.YieldableError & {
   readonly problems: readonly string[]
 }
 
+export type AdmissionFailure = Cause.YieldableError & {
+  readonly _tag: "AdmissionDenied"
+  readonly reason: "timeout"
+  readonly target: string
+}
+
+export type StateCorruptionFailure = Cause.YieldableError & { readonly _tag: "StateCorrupt"; readonly target: string }
+
 /** Makes the errors of the published contract, which this layer does not import. */
 export interface Failures {
+  readonly stateCorrupt: (target: string) => StateCorruptionFailure
+  readonly admission: (target: string) => AdmissionFailure
   readonly storage: (cause: unknown) => StorageFailure
   readonly revision: (target: string) => RevisionFailure
   readonly missing: (target: string) => MissingFailure

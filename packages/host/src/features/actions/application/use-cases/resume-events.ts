@@ -1,11 +1,12 @@
 import type { Json } from "@extension-foundation/core"
 import { Cause as Failure, Clock, Deferred, Effect, Exit, Option } from "effect"
-import { isHeld, prefixRange, recordKey } from "../../domain/event-record.ts"
-import { LONGEST_DELAY, retryDelay } from "../../domain/retry-times.ts"
+import { isHeld } from "../../domain/event-record.ts"
+import { retryDelay } from "../../domain/retry-times.ts"
 import type { Participant } from "../../domain/participants.ts"
 import { activityOf, invoke, permitted, report } from "../operation/context.ts"
 import type { Activity } from "../operation/context.ts"
-import { applyIdle, keep, takeIn } from "../records/events.ts"
+import { applyIdle, keep } from "../records/events.ts"
+import { loadEvents, retryLoad } from "../records/event-loading.ts"
 import type { Area, Delivery, Entry, EventEnv, Open, Roots } from "../records/events.ts"
 import type { Sets } from "./refresh-actions.ts"
 import type { Cause } from "../ports/running.ts"
@@ -76,10 +77,12 @@ const recorded = (env: EventEnv, activity: Activity, open: Open, participant: Pa
         return null
       }
       const { payload } = payloadOf(open)
-      const work = invoke(activity, participant, { input: structuredClone(payload) }).pipe(
+      const remaining = activity.cause.deadline - env.now()
+      const timeout = () => Effect.fail(env.failures.call("timeout", "later"))
+      const work = remaining <= 0 ? timeout() : invoke(activity, participant, { input: structuredClone(payload) }).pipe(
         Effect.timeoutOrElse({
-          duration: DELIVERY_MILLIS,
-          orElse: () => Effect.fail(env.failures.call("timeout", "later")),
+          duration: remaining,
+          orElse: timeout,
         }),
       )
       const exit = yield* Effect.exit(restore(work))
@@ -87,10 +90,17 @@ const recorded = (env: EventEnv, activity: Activity, open: Open, participant: Pa
       return exit
     }))
 
-const perform = (env: EventEnv, activity: Activity, open: Open, participant: Participant) =>
+const perform = (given: { readonly env: EventEnv; readonly current: () => boolean }, activity: Activity, open: Open, participant: Participant) =>
   Effect.gen(function* () {
+    const { env, current } = given
+    if (!current()) {
+      return "kept"
+    }
     const { asked } = payloadOf(open)
     const decision = yield* permitted(activity, participant, structuredClone(asked))
+    if (!current()) {
+      return "kept"
+    }
     if (!decision.allowed) {
       // A port that did not answer decided nothing: a stored delivery must not be lost for that.
       if (decision.reason === "storage" || decision.reason === "port") {
@@ -116,26 +126,50 @@ const perform = (env: EventEnv, activity: Activity, open: Open, participant: Par
     return "failed"
   })
 
-const run = (env: EventEnv, area: string, open: Open, contribution: string): Effect.Effect<Outcome> =>
+const run = (env: EventEnv, area: Area, open: Open, contribution: string): Effect.Effect<Outcome> =>
   Effect.gen(function* () {
-    const set = env.sets.get(area)
+    const set = env.sets.get(area.name)
+    if (set === undefined) { return "gone" }
     // Before the plan is read: an idle plugin is not in it, and that must not remove the delivery.
-    if (set !== undefined && isHeld(set.idle, open.name, contribution)) {
+    if (isHeld(set.idle, open.name, contribution)) {
       return "kept"
     }
-    const listeners = set?.plan.observers.get(open.name)
+    const listeners = set.plan.observers.get(open.name)
     const participant = listeners?.find(({ id }) => id === contribution)
     if (participant === undefined) {
       return "gone"
     }
-    if (stopped(env, area, participant)) {
+    if (stopped(env, area.name, participant)) {
       return "kept"
     }
-    if (env.running.status({ area, plugin: participant.plugin }) !== "running") {
+    if (env.running.status({ area: area.name, plugin: participant.plugin }) !== "running") {
       return "failed"
     }
-    const now = yield* Clock.currentTimeMillis
-    return yield* perform(env, activityOf(env, area, childOf(env, open, now)), open, participant)
+    const entry = open.waiting.get(contribution)
+    const current = () => !area.closed && !open.conflicted && area.open.get(open.key) === open &&
+      entry?.phase === "running" && open.waiting.get(contribution) === entry && set.listeners.has(participant)
+    if (!current()) { return "kept" }
+    return yield* Effect.acquireUseRelease(
+      Effect.sync(() => {
+        if (!current()) { return }
+        const cause = childOf(env, open, env.now())
+        return { cause, captured: env.running.capture({ area: area.name, plugin: participant.plugin }, { deadline: cause.deadline }) }
+      }),
+      (reservation) => {
+        if (reservation === undefined) { return Effect.succeed("kept" as const) }
+        const { cause, captured } = reservation
+        return Effect.acquireUseRelease(
+          env.rootLifetime.open(area.name, cause.root),
+          (lifetime) => {
+            const activity = activityOf(env, area.name, { cause, current, lifetime })
+            activity.captured.set(participant.plugin, captured)
+            return perform({ env, current }, activity, open, participant)
+          },
+          (lifetime) => Effect.sync(lifetime.release),
+        ).pipe(Effect.orElseSucceed(() => "failed" as const))
+      },
+      (reservation) => reservation?.captured?.release ?? Effect.void,
+    )
   })
 
 interface Finished {
@@ -159,7 +193,7 @@ const park = (env: EventEnv, area: Area, { open, contribution, entry, seen }: Fi
   area.wake()
 }
 
-const conclude = (env: EventEnv, counters: Roots, area: Area, finished: Finished) =>
+const conclude = (env: EventEnv, _counters: Roots, area: Area, finished: Finished) =>
   Effect.gen(function* () {
     const { open, contribution, entry, outcome, seen } = finished
     // A refusal by a plan that was replaced meanwhile is asked again under the new one.
@@ -174,7 +208,7 @@ const conclude = (env: EventEnv, counters: Roots, area: Area, finished: Finished
         yield* env.diagnostics.record(area.name, { code: "event-dropped", contribution, activity })
       }
       open.waiting.delete(contribution)
-      counters.release(area.name, open.record.cause.root, 1)
+      open.retired += 1
     } else {
       entry.tries += 1
       entry.next = (yield* Clock.currentTimeMillis) + delay
@@ -189,20 +223,24 @@ const attempt = (env: EventEnv, counters: Roots, area: Area, { key, contribution
   Effect.gen(function* () {
     const open = area.open.get(key)
     const entry = open?.waiting.get(contribution)
-    if (open === undefined || entry?.phase !== "queued") {
+    if (area.closed || open === undefined || open.conflicted || entry?.phase !== "queued") {
       return
     }
     entry.phase = "running"
     area.waiting -= 1
     const seen = env.sets.get(area.name)
-    const outcome = yield* run(env, area.name, open, contribution)
+    const outcome = yield* run(env, area, open, contribution)
     yield* conclude(env, counters, area, { open, contribution, entry, outcome, seen })
   })
 
 /** Queues what is due, oldest event first, and returns the time of the next one. */
 const queueDue = (area: Area, now: number): number | undefined => {
+  if (area.closed) {
+    return undefined
+  }
   let earliest: number | undefined
   for (const open of [...area.open.values()].toSorted((left, right) => left.record.at - right.record.at)) {
+    if (open.conflicted) { continue }
     for (const [contribution, entry] of open.waiting) {
       if (entry.phase !== "sleeping") {
         continue
@@ -232,38 +270,6 @@ const sleeper = (area: Area): Effect.Effect<never> =>
     }),
   )
 
-const load = (env: EventEnv, counters: Roots, area: Area) =>
-  Effect.gen(function* () {
-    const range = prefixRange(recordKey(area.name))
-    const listed = yield* Effect.exit(Effect.tryPromise(() => env.storage.list("events", range)))
-    if (Exit.isFailure(listed)) {
-      yield* Effect.logWarning("stored events could not be read", { area: area.name })
-      return false
-    }
-    for (const found of listed.value) {
-      yield* takeIn(env, counters, area, found)
-    }
-    area.loaded = true
-    // Loaded entries are parked: this is what lets them go on.
-    yield* applyIdle(env, counters, area)
-    area.wake()
-    return true
-  })
-
-// Until a try, this one or a later refresh, has read the records.
-const loadAgain = (env: EventEnv, counters: Roots, area: Area): Effect.Effect<void> =>
-  Effect.gen(function* () {
-    // A refresh may read the records while this fiber sleeps.
-    const unread = () => !area.loaded
-    for (let tries = 1; unread(); tries += 1) {
-      yield* Effect.sleep(retryDelay(tries) ?? LONGEST_DELAY)
-      if (unread()) {
-        yield* load(env, counters, area)
-      }
-    }
-    area.loading = false
-  })
-
 /** The queue and the sleeper of each area; `resume` follows every new plan of an area. */
 export function resumeEvents(env: EventEnv, counters: Roots) {
   const areas = new Map<string, Area>()
@@ -276,7 +282,7 @@ export function resumeEvents(env: EventEnv, counters: Roots) {
       if (known !== undefined) {
         return known
       }
-      area = { name, lanes, open: new Map(), waiting: 0, loaded: false, loading: false, wake: () => {} }
+      area = { name, lanes, open: new Map(), waiting: 0, loaded: false, loading: false, closed: false, wake: () => {} }
       areas.set(name, area)
       yield* Effect.forkIn(sleeper(area), env.scope)
       return area
@@ -292,10 +298,10 @@ export function resumeEvents(env: EventEnv, counters: Roots) {
       if (area.loaded) {
         yield* applyIdle(env, counters, area)
         area.wake()
-      } else if (!(yield* load(env, counters, area)) && !area.loading) {
+      } else if (!(yield* loadEvents(env, counters, area)) && !area.loading) {
         area.loading = true
-        yield* Effect.forkIn(loadAgain(env, counters, area), env.scope)
+        yield* Effect.forkIn(retryLoad(env, counters, area), env.scope)
       }
     })
-  return { areaOf, resume }
+  return { areaOf, resume, areas: () => areas.values() }
 }

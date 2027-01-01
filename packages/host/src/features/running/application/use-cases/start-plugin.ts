@@ -1,8 +1,8 @@
-import type { Manifest, ManifestContribution } from "@extension-foundation/core"
+import type { Manifest } from "@extension-foundation/core"
 import { Deferred, Effect } from "effect"
 import type { Build, Installation, Plugins, PluginRecord, StartFailure } from "../ports/instance.ts"
 import { recordId, stopRecord } from "../records/plugin-records.ts"
-import { backgroundRun } from "./background-run.ts"
+import { buildPlugin } from "./build-plugin.ts"
 
 interface Start<Ports> {
   readonly value: Installation
@@ -10,45 +10,12 @@ interface Start<Ports> {
   readonly ports: Ports
   /** Completed right after `running` is written. */
   readonly started: Deferred.Deferred<void>
-}
-
-function intervalsOf<Ports>(plugins: Plugins<Ports>, manifest: Manifest) {
-  return Effect.forEach(
-    manifest.contributes.filter((entry) => entry.target === "host/schedule"),
-    (entry: ManifestContribution) => {
-      const { every: written } = entry.fields
-      const every = plugins.interval(written)
-      return every === undefined
-        ? Effect.fail(plugins.failures.start("failed", new TypeError(`"${entry.id}" has a bad "every"`)))
-        : Effect.succeed({ id: entry.id, every })
-    },
-  )
-}
-
-function buildOf<Ports>(plugins: Plugins<Ports>, start: Start<Ports>): Build {
-  const { value, manifest, ports, started } = start
-  return Effect.gen(function* () {
-    const scheduled = yield* intervalsOf(plugins, manifest)
-    const instance = yield* plugins.factory.create(value, manifest, ports)
-    for (const { id, every } of scheduled) {
-      const call = (cause: Parameters<typeof instance.invoke>[2]) =>
-        Effect.suspend(() => {
-          const record = plugins.records.get(recordId(value.key))
-          return record?.state === "running" && record.runtime !== undefined
-            ? record.runtime.call(id, {}, cause, record.controller.signal)
-            : Effect.fail(plugins.failures.call("unavailable", "never"))
-        })
-      const alive = () => plugins.records.get(recordId(value.key))?.state === "running"
-      const run = backgroundRun(plugins, { value, contribution: id, call })
-      const loop = plugins.schedule({ every, alive, run })
-      yield* Effect.forkScoped(Deferred.await(started).pipe(Effect.andThen(loop)))
-    }
-    return instance
-  })
+  readonly record: () => PluginRecord
 }
 
 async function failure<Ports>(plugins: Plugins<Ports>, record: PluginRecord, error: unknown): Promise<StartFailure> {
   const report = await record.owner.close()
+  record.failedCleanup = report
   if (record.state === "starting") {
     record.state = "failed"
   }
@@ -75,7 +42,11 @@ async function launch<Ports>(
       return plugins.failures.start("stopped")
     }
     record.runtime = plugins.openRuntime({
-      domainId: id,
+      value,
+      domainId: value.domainId,
+      generationId: value.generationId,
+      headRevision: value.headRevision,
+      basis: value.basis,
       digest: value.digest,
       instance,
       owner: record.owner,
@@ -94,9 +65,13 @@ function refusal<Ports>(plugins: Plugins<Ports>, id: string): StartFailure | und
   if (plugins.phase !== "open") {
     return plugins.failures.start(plugins.phase === "closing" ? "stopping" : "stopped")
   }
-  const state = plugins.records.get(id)?.state
+  const record = plugins.records.get(id)
+  const state = record?.state
   if (state === "starting" || state === "running") {
     return plugins.failures.start("already-running")
+  }
+  if (record !== undefined && state === "failed" && (record.failedCleanup?.complete !== true || !record.failedCleanup.settled)) {
+    return plugins.failures.start("stopping")
   }
   return state === "stopping" ? plugins.failures.start("stopping") : undefined
 }
@@ -115,9 +90,12 @@ export function startPlugin<Ports>(
       if (refused !== undefined) {
         return Effect.fail(refused)
       }
-      const start = { value, manifest, ports, started: Deferred.makeUnsafe<void>() }
-      const build = buildOf(plugins, start)
-      const record: PluginRecord = {
+      let record: PluginRecord
+      const start = { value, manifest, ports, started: Deferred.makeUnsafe<void>(), record: () => record }
+      const build = buildPlugin(plugins, start)
+      record = {
+        initial: Object.freeze({ installationId: value.installationId, generationId: value.generationId,
+          headRevision: value.headRevision, digest: value.digest }),
         state: "starting",
         owner: plugins.openOwner(build),
         controller: new AbortController(),

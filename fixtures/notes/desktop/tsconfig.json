@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": false,
+    "noEmit": false,
+    "rootDir": ".",
+    "outDir": "out",
+    "lib": ["ES2024", "DOM"],
+    "types": ["node"]
+  },
+  "include": ["main.ts"]
+}

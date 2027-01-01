@@ -1,3 +1,4 @@
+import { createMemoryLifetime } from "../../../src/features/root-lifetime/testing/memory-lifetime.ts"
 import type { EffectKind, Json, JsonSchema } from "@extension-foundation/core"
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
@@ -7,6 +8,7 @@ import { TestClock } from "effect/testing"
 import type { Access, AccessRequest, CapabilityInfo, CapabilityOrigin, Decision } from "../../../src/features/access/index.ts"
 import type { Actions } from "../../../src/features/actions/index.ts"
 import {
+  RootLifetimeContract,
   AccessContract,
   ActionsContract,
   CallsContract,
@@ -26,6 +28,10 @@ const input: JsonSchema = { type: "object", properties: { text: { type: "string"
 const output: JsonSchema = { type: "integer" }
 
 export interface Script {
+  readonly wait?: () => Effect.Effect<boolean>
+  readonly waitCurrent?: () => boolean
+  readonly rootOpening?: () => Effect.Effect<void>
+  readonly onRootRetired?: () => void
   readonly long?: boolean
   readonly output?: JsonSchema
   readonly decide?: (request: AccessRequest) => Effect.Effect<"allowed" | "denied" | "after-grant">
@@ -55,10 +61,15 @@ export const neighbours = (script: Script = {}) => {
     start: (line) => Effect.sync(() => void seen.started.push(line)),
     finish: () => Effect.succeed({ done: [] }),
     decided: () => Effect.void,
-    activities: () => Effect.succeed([]),
+    activities: () => Effect.succeed({ activities: [], partial: false }),
   }
   const actions: Actions = {
-    refresh: () => Effect.die("unused"),
+    replacementEligible: () => false,
+    prepareWait: () => ({ current: () => script.waitCurrent?.() ?? true, wait: Effect.suspend(() => script.wait?.() ?? Effect.succeed(true)) }),
+    capture: (request) => ({ shape: { input: "{}", output: "{}" }, current: () => true, run: (executing) => Effect.suspend(() => actions.run(executing)), release: Effect.void }),
+    close: Effect.succeed({ complete: true, settled: true, debts: [] }),
+    prepare: () => ({ publish: Effect.die("unused") }),
+    resume: () => Effect.void,
     items: () => [],
     emit: () => Effect.die("unused"),
     describe: (_area, target) => {
@@ -92,7 +103,7 @@ export const neighbours = (script: Script = {}) => {
       return script.answer?.(value, origin.signal) ?? Promise.resolve(1)
     },
   }
-  return { actions, access, capabilities, history, seen }
+  return { actions, access, capabilities, history, seen, rootOpening: script.rootOpening, onRootRetired: script.onRootRetired }
 }
 
 const owner = { authority: "extension-foundation", path: ["host"] }
@@ -128,11 +139,30 @@ export const prepareFeature = (fakes: ReturnType<typeof neighbours>, access: Eff
     Effect.succeed({ instance: fakes.capabilities, capabilities: { [CapabilitiesContract.id]: fakes.capabilities } }))
   const history = implement<CallsPorts>()(historyDeclaration, () =>
     Effect.succeed({ instance: fakes.history, capabilities: { [HistoryContract.id]: fakes.history } }))
+  const lifetime = implement<CallsPorts>()(declareModule({
+    moduleId: "extension-foundation/host/root-lifetime",
+    implementationId: "extension-foundation/host/root-lifetime/memory",
+    owner, provides: [RootLifetimeContract.provide()], slots: [],
+  }), () => Effect.map(createMemoryLifetime(), (value) => {
+    const port = { ...value, open: (area: string, root: string) => Effect.andThen(
+      Effect.suspend(() => fakes.rootOpening?.() ?? Effect.void), value.open(area, root)).pipe(Effect.map((lease) => {
+        if (fakes.onRootRetired === undefined) {return lease}
+        let count = 1
+        const wrap = (inner: typeof lease): typeof lease => {
+          let released = false
+          return { identity: inner.identity, retain: () => {count += 1; return wrap(inner.retain())}, release: () => {
+            if (!released) {released = true; inner.release(); count -= 1; if (count === 0) {fakes.onRootRetired?.()}}
+          } }
+        }
+        return wrap(lease)
+      })) }
+    return { instance: port, capabilities: { "extension-foundation/host/root-lifetime": port } }
+  }))
   const root = implement<CallsPorts>()(rootDeclaration, (dependencies) =>
     Effect.succeed({ instance: dependencies, capabilities: {} }))
   return effectFor<CallsPorts>().prepare({
     profileId: "extension-foundation/host/calls/test",
-    modules: [actions, decisions, host, history, group("extension-foundation/host/test", [callsGroup, root])],
+    modules: [actions, decisions, host, history, lifetime, group("extension-foundation/host/test", [callsGroup, root])],
     roots: { feature: root },
   })
 }

@@ -13,7 +13,9 @@ export interface Subject {
 export interface Installation {
   readonly key: PluginKey
   readonly digest: string
+  readonly installationId: string
 }
+export interface CapturedInstallationKey extends PluginKey { readonly installationId: string }
 export interface Cause {
   readonly activity: string
   readonly root: string
@@ -25,7 +27,11 @@ export interface Invocation {
   readonly input?: Json
   readonly next?: (input: Json) => Promise<Json>
   readonly readOnly?: boolean
+  readonly authority?: () => boolean
 }
+export interface RootLease { readonly identity: object; readonly retain: () => RootLease; readonly release: () => void }
+export interface InstanceInvocation extends Invocation { readonly lifetime: RootLease }
+export interface CallScope { readonly cause: Cause; readonly lifetime: RootLease; readonly installationId: string; readonly authority?: () => boolean }
 export type CallFailure = EffectCause.YieldableError & {
   readonly _tag: "CallFailed"
   readonly code: string
@@ -55,7 +61,7 @@ export interface Caller {
   readonly contribution: string
 }
 export interface Ports {
-  readonly call: (caller: Caller, target: string, input: Json, cause: Cause) => Effect.Effect<Json, CallFailure>
+  readonly call: (caller: Caller, target: string, input: Json, scope: CallScope) => Effect.Effect<Json, CallFailure>
   readonly states: States
   readonly readForeign: (
     caller: Caller,
@@ -63,7 +69,7 @@ export interface Ports {
     itemKey: Json | undefined,
     cause: Cause,
   ) => Effect.Effect<Json, CallFailure>
-  readonly settings: (key: PluginKey, subject: Subject) => Effect.Effect<Settings, unknown>
+  readonly settings: (key: CapturedInstallationKey, subject: Subject) => Effect.Effect<Settings, unknown>
 }
 export type Settings = { readonly [name: string]: Json }
 export interface Files {
@@ -84,5 +90,5 @@ export interface Failures {
 }
 
 export interface PluginInstance {
-  readonly invoke: (contribution: string, invocation: Invocation, cause: Cause, signal: AbortSignal) => Promise<unknown>
+  readonly invoke: (contribution: string, invocation: InstanceInvocation, cause: Cause, signal: AbortSignal) => Promise<unknown>
 }

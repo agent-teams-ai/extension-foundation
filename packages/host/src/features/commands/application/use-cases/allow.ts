@@ -59,6 +59,6 @@ export function allow(deciding: Deciding, state: AreaState, allowing: Allowing) 
     const grants = drafted.map((draft): Grant => ({
       ...draft, id: deciding.newActivity(), answer: "yes", by: given, at,
     }))
-    yield* deciding.permissions.grants.add(key, grants)
+    yield* deciding.permissions.grants.add(key, grants, "direct")
   })
 }

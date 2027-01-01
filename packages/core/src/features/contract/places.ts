@@ -16,7 +16,7 @@ export type Fits<I, N extends Need, C> = [Ctx<{ needs: Needs<N>; place: Place<I,
 export type FitsRun<N extends Need, C> = [Ctx<{ needs: Needs<N> }>] extends [C] ? unknown : { "the file expects a need missing in uses": never }
 export type View<C> = { readonly mount: (element: PageElement, ctx: C) => unknown } | { readonly default: (props: { ctx: C }) => object | null }
 export type Styles = DescribedView["styles"]
-export type ViewEntry<C> = Load<View<C>> | { readonly load: Load<View<C>>; readonly styles?: Styles }
+export type ViewEntry<C> = Load<View<C>> | { readonly load: Load<View<C>>; readonly styles?: Styles; readonly components?: readonly { readonly kind: string }[] }
 /** One view, or several with the best one first. */
 export type Views<C> = ViewEntry<C> | readonly [ViewEntry<C>, ...ViewEntry<C>[]]
 /** Plain data that opens a place or an item with one input. */

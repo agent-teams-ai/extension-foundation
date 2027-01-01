@@ -26,6 +26,7 @@ export interface Target {
 }
 
 export interface FactSources {
+  readonly installations: readonly { readonly plugin: string; readonly installationId: string }[]
   readonly plan: ActionPlan
   readonly manifests: readonly Manifest[]
   readonly applicationEvents: readonly string[]
@@ -104,5 +105,5 @@ export function accessFacts(sources: FactSources) {
     ]),
     ...sources.applicationEvents.map((id) => readTarget({ id, kind: "event" })),
   ]
-  return { targets, contributions }
+  return { installations: sources.installations, targets, contributions }
 }

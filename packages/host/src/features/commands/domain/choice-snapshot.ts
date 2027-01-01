@@ -1,0 +1,1 @@
+export interface ChoiceSnapshot { readonly target: string; readonly contribution?: string; readonly selected?: string; readonly revision: number; readonly slots: readonly { readonly plugin: string; readonly condition: string; readonly installationId: string; readonly generationId: string; readonly headRevision: string; readonly digest: string }[] }

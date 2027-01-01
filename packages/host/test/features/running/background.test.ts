@@ -4,7 +4,7 @@ import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import { CallFailed } from "../../../src/features/plugin-instance/index.ts"
 import type { Cause } from "../../../src/features/plugin-instance/index.ts"
-import { every, installation, manifest, ports, scenario, world } from "./support.ts"
+import { barrier, every, installation, manifest, ports, scenario, world } from "./support.ts"
 
 const bot = { kind: "service" as const, id: "bot" }
 
@@ -25,9 +25,10 @@ test("background work runs as the subject that the application names, a gap is r
     async () => undefined,
   ]
   seen.background = () => answers.shift()?.() ?? Promise.resolve(bot)
-  await scenario(seen, ({ running }) =>
+  await scenario(seen, ({ running, installations }) =>
     Effect.gen(function* () {
-      yield* running.start(installation(), manifest([every("1m")]), ports)
+      const initial = yield* installations.create(installation(), manifest([every("1m")]))
+      yield* running.start(initial, manifest([every("1m")]), ports)
       yield* TestClock.adjust("5 minutes")
     }),
   )
@@ -45,9 +46,10 @@ test("a subject that does not answer in 5 s skips the run and the schedule goes 
     },
   })
   seen.background = () => new Promise(() => undefined)
-  await scenario(seen, ({ running }) =>
+  await scenario(seen, ({ running, installations }) =>
     Effect.gen(function* () {
-      yield* running.start(installation(), manifest([every("1m")]), ports)
+      const initial = yield* installations.create(installation(), manifest([every("1m")]))
+      yield* running.start(initial, manifest([every("1m")]), ports)
       yield* TestClock.adjust("1 minute")
       yield* TestClock.adjust("5 seconds")
       seen.background = async () => bot
@@ -67,9 +69,10 @@ test("a run is written to the history before it starts and after it ends", async
     },
   ]
   seen.behaviour = async () => results.shift()?.()
-  await scenario(seen, ({ running }) =>
+  await scenario(seen, ({ running, installations }) =>
     Effect.gen(function* () {
-      yield* running.start(installation(), manifest([every("1m")]), ports)
+      const initial = yield* installations.create(installation(), manifest([every("1m")]))
+      yield* running.start(initial, manifest([every("1m")]), ports)
       yield* TestClock.adjust("2 minutes")
     }),
   )
@@ -90,16 +93,18 @@ test("a run is written to the history before it starts and after it ends", async
 })
 
 test("a run that takes too long or is cancelled says so in the history", async () => {
-  const seen = world({ behaviour: () => new Promise(() => undefined) })
-  await scenario(seen, ({ running }) =>
+  const blocked = barrier()
+  const seen = world({ behaviour: () => blocked.wait() })
+  await scenario(seen, ({ running, installations }) =>
     Effect.gen(function* () {
-      yield* running.start(installation(), manifest([every("1m")]), ports)
+      const initial = yield* installations.create(installation(), manifest([every("1m")]))
+      yield* running.start(initial, manifest([every("1m")]), ports)
       yield* TestClock.adjust("6 minutes")
       yield* TestClock.adjust("1 minute")
       const stopping = yield* Effect.forkChild(running.stop(installation().key), { startImmediately: true })
       yield* TestClock.adjust("5 seconds")
       yield* Fiber.join(stopping)
-    }),
+    }).pipe(Effect.ensuring(Effect.sync(() => { blocked.release() }))),
   )
   assert.deepEqual(seen.finished.map(({ code }) => code), ["timeout", "cancelled"])
 })
@@ -112,9 +117,10 @@ test("if the history cannot store the start, the contribution is not called", as
     },
   })
   seen.historyDown = true
-  await scenario(seen, ({ running }) =>
+  await scenario(seen, ({ running, installations }) =>
     Effect.gen(function* () {
-      yield* running.start(installation(), manifest([every("1m")]), ports)
+      const initial = yield* installations.create(installation(), manifest([every("1m")]))
+      yield* running.start(initial, manifest([every("1m")]), ports)
       yield* TestClock.adjust("2 minutes")
     }),
   )

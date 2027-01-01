@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Effect, Fiber } from "effect"
+import { Deferred, Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
 import { InvalidValue } from "../../../src/features/installations/contracts/errors.ts"
 import type { CallFailed } from "../../../src/features/plugin-instance/contracts/errors.ts"
@@ -55,7 +55,7 @@ test("the right is asked for the object, with the effect of the call, and no ans
         effect,
         object: { type: "acme/project", id: ["p1"] },
       })
-      assert.deepEqual(seen.asked, [question("change"), question("read")])
+      assert.deepEqual(seen.asked, [question("change"), question("change"), question("read"), question("read")])
       seen.may = () => new Promise(() => undefined)
       const reading = yield* Effect.forkChild(Effect.flip(guarded.read(tally("p1"))), { startImmediately: true })
       yield* settle
@@ -85,7 +85,7 @@ test("a watch delivers each change after asking again, and ends with its scope",
       yield* guarded.write(tally("p1"), { value: 3, activity: "a3" })
       yield* settle
       assert.deepEqual(values, [1, 2])
-      assert.equal(seen.asked.length, 1)
+      assert.equal(seen.asked.length, 2)
     }),
   )
 })
@@ -99,7 +99,7 @@ test("the right goes while a watch is open: the listener is not called again", a
         notified += 1
       })
       // The write passes, the question before the notification does not.
-      let answers = [true, false]
+      let answers = [true, true, false]
       seen.may = async () => [answers.shift() ?? true]
       yield* guarded.write(tally("p1"), { value: 2, activity: "a1" })
       yield* settle
@@ -138,12 +138,50 @@ test("another plugin reads a state only when access allows it", async () => {
   )
 })
 
-test("a state that cannot be read is failed, never or later", async () => {
+test("an unresolved foreign target is unavailable before access is asked", async () => {
   const seen = world()
   await scenario(seen, (guarded) =>
     Effect.gen(function* () {
       const unknown = yield* Effect.flip(read(guarded, "acme/notes/nothing"))
-      assert.deepEqual(failed(unknown), ["failed", "never"])
+      // resolveForeign cannot establish a lifetime; readForeign maps that InvalidValue to unavailable.
+      assert.deepEqual(failed(unknown), ["unavailable", "later"])
+      assert.deepEqual(seen.requests, [])
     }),
   )
+})
+
+
+test("a delayed foreign read never returns a value from a replaced installation or data set", async () => {
+  for (const next of [
+    { installationId: "reinstalled", data: "test-data" },
+    { installationId: "test-installation", data: "replacement-data" },
+  ]) {
+    const seen = world()
+    await scenario(seen, (guarded) => Effect.gen(function* () {
+      yield* guarded.write(tally("p1"), { value: 17, activity: "old" })
+      const entered = yield* Deferred.make<void>()
+      const resume = yield* Deferred.make<void>()
+      seen.beforeRead = () => Deferred.succeed(entered, void 0).pipe(Effect.andThen(Deferred.await(resume)))
+      const pending = yield* Effect.forkChild(Effect.flip(guarded.readForeign("team", caller, { state: "acme/notes/tally", itemKey: { id: "p1" } }, cause)))
+      yield* Deferred.await(entered)
+      seen.installation = next
+      yield* Deferred.succeed(resume, void 0)
+      assert.deepEqual(failed(yield* Fiber.join(pending)), ["unavailable", "later"])
+    }))
+  }
+})
+
+test("a delayed foreign read rejects changed object mapping before delivering its old value", async () => {
+  const seen = world()
+  await scenario(seen, (guarded) => Effect.gen(function* () {
+    yield* guarded.write(tally("p1"), { value: 23, activity: "old" })
+    const entered = yield* Deferred.make<void>()
+    const resume = yield* Deferred.make<void>()
+    seen.beforeRead = () => Deferred.succeed(entered, void 0).pipe(Effect.andThen(Deferred.await(resume)))
+    const pending = yield* Effect.forkChild(Effect.flip(guarded.readForeign("team", caller, { state: "acme/notes/tally", itemKey: { id: "p1" } }, cause)))
+    yield* Deferred.await(entered)
+    seen.mappedObject = { type: "acme/project", id: ["p2"] }
+    yield* Deferred.succeed(resume, void 0)
+    assert.deepEqual(failed(yield* Fiber.join(pending)), ["denied", "never"])
+  }))
 })

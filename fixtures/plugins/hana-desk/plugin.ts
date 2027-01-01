@@ -1,0 +1,35 @@
+import { commands, defineLogic, defineNeeds, definePlugin, notify, schedule } from "@extension-foundation/core";
+import { create, draft, menus, nested, notifyNow, pages, panels, read, saveDraft, sections, settings, status, viewNeeds, widgets } from "./contract";
+
+export default definePlugin({
+  id: "hana/desk",
+  settings,
+  logic: defineLogic({ status, draft }),
+  contributes: [
+    pages.add("page", { title: "Desk", path: "desk", uses: viewNeeds, view: () => import("./view") }),
+    widgets.add("overview", { title: "Desk overview", uses: viewNeeds, view: () => import("./widget-view") }),
+    panels.add("panel", { title: "Desk panel", uses: viewNeeds, view: () => import("./panel-view-1") }),
+    panels.add("panel-02", { title: "Desk panel 2", uses: viewNeeds, view: () => import("./panel-view-2") }),
+    panels.add("panel-03", { title: "Desk panel 3", uses: viewNeeds, view: () => import("./panel-view-3") }),
+    panels.add("panel-04", { title: "Desk panel 4", uses: viewNeeds, view: () => import("./panel-view-4") }),
+    panels.add("panel-05", { title: "Desk panel 5", uses: viewNeeds, view: () => import("./panel-view-5") }),
+    panels.add("panel-06", { title: "Desk panel 6", uses: viewNeeds, view: () => import("./panel-view-6") }),
+    panels.add("panel-07", { title: "Desk panel 7", uses: viewNeeds, view: () => import("./panel-view-7") }),
+    panels.add("panel-08", { title: "Desk panel 8", uses: viewNeeds, view: () => import("./panel-view-8") }),
+    panels.add("panel-09", { title: "Desk panel 9", uses: viewNeeds, view: () => import("./panel-view-9") }),
+    panels.add("panel-10", { title: "Desk panel 10", uses: viewNeeds, view: () => import("./panel-view-10") }),
+    menus.add("menu", { title: "Create note", run: create, input: { projectId: "projectId" } }),
+    sections.add("settings-section", { title: "Desk settings", uses: viewNeeds, view: () => import("./settings-view") }),
+    commands.add("show-status", { title: "Read Desk status", run: read, suggestKey: "mod+shift+d" }),
+    commands.add("show-status-copy", { title: "Read Desk status copy", run: read, suggestKey: "mod+shift+d" }),
+    commands.add("create-note", { title: "Create note from Desk", run: create }),
+    commands.add("notify-now", { title: "Notify from Desk", run: notifyNow }),
+    commands.add("nested-command", { title: "Nested Desk command", run: nested }),
+    create.handle("create-handler", { run: () => import("./create") }),
+    read.handle("read-handler", { run: () => import("./read") }),
+    saveDraft.handle("save-draft-handler", { run: () => import("./save-draft") }),
+    notifyNow.handle("notify-handler", { run: () => import("./notify-now") }),
+    nested.handle("nested-handler", { run: () => import("./nested") }),
+    schedule.add("notify-schedule", { every: "1m", uses: defineNeeds(notify), run: () => import("./notify") }),
+  ],
+});
