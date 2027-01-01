@@ -24,11 +24,18 @@ const selection = (value: Json | undefined, area: string) => {
   }
   return { installationId: value['installationId'], data: value['data'], digest: value['digest'] }
 }
-const wait = async <T>(read: () => T | undefined, watch: (listener: () => void) => () => void, accept: (value: T) => boolean): Promise<T> => {
+const wait = async <T>(read: () => T | undefined, watch: (listener: () => void) => () => void, accept: (value: T) => boolean,
+  phase: string, detail: () => string = () => ''): Promise<T> => {
   const current = read(); if (current !== undefined && accept(current)) return current
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => { stop(); reject(new Error('workspace-test-hana-snapshot-timeout')) }, 5000)
-    const stop = watch(() => { const value = read(); if (value !== undefined && accept(value)) { clearTimeout(timer); stop(); resolve(value) } })
+    let stop = () => {}, done = false
+    const timer = setTimeout(() => {
+      done = true; try { stop() } catch { /* preserve the timeout */ }
+      let context = 'unavailable'; try { context = detail() } catch { /* preserve the timeout */ }
+      reject(new Error(`workspace-test-hana-timeout:${phase}:${context}`))
+    }, 5000)
+    stop = watch(() => { const value = read(); if (!done && value !== undefined && accept(value)) { done = true; clearTimeout(timer); stop(); resolve(value) } })
+    if (done) stop()
   })
 }
 
@@ -61,11 +68,13 @@ export async function exerciseHana(input: { readonly a: Area; readonly b: Area; 
       if (token === undefined) throw new Error('workspace-test-hana-admission-refused')
       const controller = new AbortController()
       let deliver = (_: string) => {}
-      let stateWatch: number | undefined, deliveredState = false
+      let stateWatch: number | undefined, deliveredState = false, refusedState = false
       const connection = await area.connect(subject, text => {
         const frame: unknown = JSON.parse(text)
         if (typeof frame === 'object' && frame !== null && 'kind' in frame && frame.kind === 'value' &&
           'id' in frame && frame.id === stateWatch) deliveredState = true
+        if (typeof frame === 'object' && frame !== null && 'kind' in frame && frame.kind === 'refused' &&
+          'id' in frame && frame.id === stateWatch) refusedState = true
         deliver(text)
       }, {
         openInstance: { place: pageTarget, contribution, target: saveDraft.op, input: { projectId: project },
@@ -95,7 +104,8 @@ export async function exerciseHana(input: { readonly a: Area; readonly b: Area; 
       } } })
       client.setOpen([{ type: 'app/project', id: [project] }])
       const live = client.place(pageTarget)
-      const items = await wait(live.read, live.watch, values => values.some(value => value.contribution === contribution))
+      const items = await wait(live.read, live.watch, values => values.some(value => value.contribution === contribution),
+        `place-${areaId}`, () => `status=${client?.status.read() ?? 'unknown'};count=${live.read()?.length ?? 0}`)
       const item = items.find(value => value.contribution === contribution)!
       const document = dom.window.document
       const ui = { root: document, styles: document.head, overlay: document.body,
@@ -107,15 +117,16 @@ export async function exerciseHana(input: { readonly a: Area; readonly b: Area; 
       const context = view.ctx as unknown as Ctx<{ place: typeof pages }>
       const state = context.state(draft, { projectId: project })
       stop = state.watch(() => {})
-      await wait(() => state.snapshot(), state.watch, snapshot => deliveredState && snapshot.drafts !== undefined)
-      return { state, close }
+      const detail = () => `watch=${stateWatch !== undefined};value=${deliveredState};refused=${refusedState}`
+      await wait(() => state.snapshot(), state.watch, snapshot => deliveredState && snapshot.drafts !== undefined, `initial-${areaId}`, detail)
+      return { state, close, detail }
     }
     const a = await connect(input.a, 'org-a', local, 'P7')
     const b = await connect(input.b, 'org-b', guest, 'P8')
     assert.equal(await input.a.callTyped(saveDraft, { projectId: 'P7', text: 'area-a-draft' }, local), null)
     assert.equal(await input.b.callTyped(saveDraft, { projectId: 'P8', text: 'area-b-draft' }, guest), null)
-    await wait(() => a.state.snapshot(), a.state.watch, snapshot => snapshot.value.text === 'area-a-draft')
-    await wait(() => b.state.snapshot(), b.state.watch, snapshot => snapshot.value.text === 'area-b-draft')
+    await wait(() => a.state.snapshot(), a.state.watch, snapshot => snapshot.value.text === 'area-a-draft', 'saved-a', a.detail)
+    await wait(() => b.state.snapshot(), b.state.watch, snapshot => snapshot.value.text === 'area-b-draft', 'saved-b', b.detail)
     await assert.rejects(input.b.callTyped(saveDraft, { projectId: 'P7', text: 'cross-area' }, guest))
     const denied = await input.data.projectAccess('org-a', guest.id, 'P7')
     assert.equal(denied, undefined)
@@ -141,7 +152,7 @@ export async function exerciseHana(input: { readonly a: Area; readonly b: Area; 
     assert.equal((await input.a.install(reuse.preview, local, 'reuse')).status, 'selected')
     await input.a.allow('hana/desk', [{ contribution, target: saveDraft.op, object: 'every', lasts: 'always', everyone: true }], local)
     const restored = await connect(input.a, 'org-a', local, 'P7')
-    await wait(() => restored.state.snapshot(), restored.state.watch, snapshot => snapshot.value.text === 'area-a-draft')
+    await wait(() => restored.state.snapshot(), restored.state.watch, snapshot => snapshot.value.text === 'area-a-draft', 'reuse-a', restored.detail)
     assert.deepEqual(b.state.snapshot().value, { text: 'area-b-draft' })
   } catch (error) { failed = true; failure = error }
   finally {
