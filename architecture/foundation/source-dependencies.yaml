@@ -2791,6 +2791,7 @@ boundaries:
       builtins:
         - node:assert/strict
         - node:test
+        - node:url
         - node:zlib
       runtimeReferences: []
   - id: package.extension.host.feature.commands.test
