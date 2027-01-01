@@ -40,6 +40,8 @@ try {
           EF_WORKSPACE_TEST_KEY_FILE: key, EF_WORKSPACE_JOIN_MARKER: marker, EF_C33_INPUT: input },
         stdio: ['pipe', output.fd, output.fd],
       })
+      const childInput = child.stdin
+      if (childInput === null) throw new Error('workspace-test-child-stdin-missing')
       child.unref()
       const outcome = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((ok, reject) => {
         child.once('error', reject)
@@ -58,13 +60,13 @@ try {
         await writeMetadata(join(root, 'child-handle.json'), JSON.stringify({ pid, log: logPath, marker }) + '\n')
       } catch (cause) {
         // EOF prevents the child from acquiring anything; never kill it.
-        child.stdin.end()
+        childInput.end()
         let stop: ReturnType<typeof setTimeout> | undefined
         await Promise.race([outcome.catch(() => undefined), new Promise<void>(resolve => { stop = setTimeout(resolve, 5000) })])
           .finally(() => { if (stop !== undefined) clearTimeout(stop) })
         throw new AggregateError([cause], `workspace-test-child-handle-write-failed: pid ${pid}; marker ${marker}; log ${logPath}`)
       }
-      child.stdin.end('S')
+      childInput.end('S')
       let timer: ReturnType<typeof setTimeout> | undefined
       const result = await Promise.race([outcome, new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error('workspace-test-child-unsettled')), 180000)
