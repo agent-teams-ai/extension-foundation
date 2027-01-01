@@ -240,9 +240,12 @@ connector does not gate the installed create-task journey.
 This is the EF side of [GM C3.3](https://github.com/agent-teams-ai/get-modular/blob/main/docs/plans/modular-adoption/communication.md#c33--test-installed-history-through-host-admission).
 It is required for the joint installed History claim, independent of the
 optional P3.4 rename connector, native replacement and the full UI matrix.
-Use the existing installed path from P2.2 and P3.1. A prototype can exercise
-the contract while those inputs are missing. Keep the installed result pending
-until the actual archive answers. This does not admit a public SPI.
+Use the existing installed path from P2.2 and P3.1. Inspect the actual Bob
+archive for the admitted history read. A tab declaration alone cannot supply
+it. If absent, the point owner supplies the importable descriptor and the
+plugin author builds a matching archive. Record the new digest. Keep the
+installed result pending until that archive answers. This does not admit a
+public SPI.
 
 1. **Select the opening in the application.** Resolve the subject from the
    authenticated application session. Check access to the selected project and
@@ -262,10 +265,12 @@ until the actual archive answers. This does not admit a public SPI.
 3. **Protect both ends of an asynchronous read.** Check the live opening,
    generation and current permissions before entering the port and again at
    the last point before disclosure, including a cache hit or a queued reply.
-   Invalidate the binding before waiting for cleanup. Detach subscriptions,
-   signal cancellation and retain admitted work until it settles. Reject a
-   saved callback before any new effect. Closing twice must not release a
-   borrowed store or close another opening.
+   Revoking only project access invalidates the affected read bindings while
+   leaving the views mounted and the plugin generation active. Assert zero
+   view disposals. On view close, invalidate that opening before cleanup,
+   detach its subscriptions and signal cancellation. Retain admitted work
+   until it settles. Reject a saved callback before any new effect. Closing
+   twice must not release a borrowed store or close another opening.
 4. **Exercise distinct failures.** Run the [shared opening matrix](https://github.com/agent-teams-ai/.github/blob/main/docs/plans/modular-integration.md#distinguish-the-project-the-opening-and-the-plugin-generation)
    with the installed Bob archive. On a fresh run open the same project twice
    and another project once. Hold a reply, revoke the first project's grant
@@ -275,7 +280,11 @@ until the actual archive answers. This does not admit a public SPI.
    usable. Separately, present a valid reference from a different session
    with the same project rights. Reject before the port and verify the original
    session can still use its own reference. Use explicit barriers in the TEST
-   harness, never timing delays or public test switches.
+   harness, never timing delays or public test switches. To isolate the Host
+   check, hold a successful port result before dispatch to Bob. Verify its
+   expected contents in the harness, revoke access and release the reply.
+   Require the documented refusal or drop for that boundary. A failed query
+   or a barrier before port entry cannot prove late delivery was suppressed.
 5. **Prove the installed path.** The EF integrator runs one composition with
    GM's supplied public ports, expected complete histories and call observer.
    Match the responding archive to its digest. Compare both the trusted
