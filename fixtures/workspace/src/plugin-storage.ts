@@ -25,6 +25,8 @@ export interface WorkspaceStorage {
   readonly reset: () => Promise<void>
   /** Bounded diagnostic used only to interrupt an actual active database query. */
   readonly holdForTest: (seconds: number) => Promise<void>
+  /** TEST cluster identity read from this physical PostgreSQL session. */
+  readonly clusterIdentity: string
   readonly backendPid: number
   readonly applicationName: string
   readonly lost: Promise<void>
@@ -64,6 +66,11 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
     await client.connect()
     const cluster = await client.query<{ data: string; listen: string }>("SELECT current_setting('data_directory') AS data, current_setting('listen_addresses') AS listen")
     if (await realpath(cluster.rows[0]?.data ?? '') !== dataDirectory || cluster.rows[0]?.listen !== '') throw new Error('workspace-test-cluster-mismatch')
+    const clusterId = await client.query<{ system_id: string; database_name: string }>(
+      'SELECT system_identifier::text AS system_id, current_database() AS database_name FROM pg_control_system()')
+    const systemId = clusterId.rows[0]?.system_id
+    if (systemId === undefined || !/^[0-9]+$/.test(systemId) || clusterId.rows[0]?.database_name !== config.database) throw new Error('workspace-test-cluster-identity-unavailable')
+    const clusterIdentity = `${systemId}:${clusterId.rows[0].database_name}`
     const lock = await client.query<{ acquired: boolean }>('SELECT pg_try_advisory_lock($1::integer, $2::integer) AS acquired', [116223, 43301])
     if (lock.rows[0]?.acquired !== true) throw new Error('workspace-test-owner-busy')
     if (options.initialize === true) {
@@ -349,7 +356,7 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
       closing = (async () => { await pending; try { await client.end() } finally { key?.fill(0) } })()
       return closing
     }
-    return { storage, history, files, applicationData, ...(secrets === undefined ? {} : { secrets }), cleanupExecution, reset, holdForTest, backendPid, applicationName, lost, close }
+    return { storage, history, files, applicationData, clusterIdentity, ...(secrets === undefined ? {} : { secrets }), cleanupExecution, reset, holdForTest, backendPid, applicationName, lost, close }
   } catch (error) {
     live = false
     testKey?.fill(0)
