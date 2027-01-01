@@ -41,6 +41,7 @@ export function neighbours() {
     viewItems: () => Effect.succeed([described]),
     assetFile: unexpected,
     callFrom: (_source, _target, request, by) => Effect.sync(() => { calls.push(by.id); return { value: request.input, current: () => true } }),
+    openView: unexpected,
     watchState: (_source, _wanted, by, observer) => Effect.andThen(changes(() => {}), Effect.sync(() => observer.value(by.id))),
   }
   const dependencies: Neighbours = {

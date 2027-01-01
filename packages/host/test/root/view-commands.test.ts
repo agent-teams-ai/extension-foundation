@@ -38,8 +38,19 @@ const archive = (id = plugin) => {
     settings: [{ kind: "value", name: "label", title: "Label", for: "person", schema: { type: "string" }, default: "initial" }],
   } })
 }
+const boundPlace = "acme/view/tabs"
+const boundArchive = () => {
+  const view = encode("export function mount() {}\n")
+  return packageBytes({ files: { "views/panel.js": view }, manifest: {
+    id: plugin, title: plugin, needs: [{ id: target, contract: "send-v1" }],
+    contributes: [{ id: `${plugin}/send`, action: "add", target: boundPlace, fields: { title: "History" },
+      views: [{ web: "views/panel.js", styles: "shared", html: false }], uses: [{ id: target, on: { projectId: "projectId" } }] }],
+    opens: { places: [{ id: boundPlace, exportName: "tabs", kind: "tab", input: { type: "object", properties: { projectId: { type: "string" } }, required: ["projectId"], additionalProperties: false } }], items: [], operations: [], events: [] },
+    files: [{ path: "views/panel.js", digest: `sha256:${sha256(view)}`, size: view.length, purpose: "view" }], state: [], settings: [],
+  } })
+}
 const scenario = async <A, E>(body: (area: AreaCommands & ViewCommands, count: () => number, settingsReads: () => number,
-  origins: () => readonly CapabilityOrigin[], connections: Connections<AssetDelivery>) => Effect.Effect<A, E>, recordInput: (input: Json) => void = () => {}, hold?: () => Promise<void>) => {
+  origins: () => readonly CapabilityOrigin[], connections: Connections<AssetDelivery>) => Effect.Effect<A, E>, recordInput: (input: Json) => void = () => {}, hold?: () => Promise<void>, bound = false) => {
   let effects = 0
   const origins: CapabilityOrigin[] = []
   let settingsReads = 0
@@ -56,11 +67,11 @@ const scenario = async <A, E>(body: (area: AreaCommands & ViewCommands, count: (
     storage: { "extension-foundation/host/storage": storage },
     files: { "extension-foundation/host/files": memoryFiles() },
     capabilities: { "extension-foundation/host/application-capabilities": {
-      list: () => [{ id: target, contract: "send-v1", effect: hold === undefined ? "change" as const : "read" as const, input: { type: "object" }, output: { type: "integer" } }],
+      list: () => [{ id: target, contract: "send-v1", effect: hold === undefined ? "change" as const : "read" as const, input: { type: "object" }, output: { type: "integer" }, ...(bound ? { object: { type: "app/project", id: ["projectId"] } } : {}) }],
       run: async (_target: string, _input: Json, origin: CapabilityOrigin) => { recordInput(_input); origins.push(origin); effects += 1; await hold?.(); return effects },
     } },
     events: { "extension-foundation/host/application-events": [] },
-    sources: { "extension-foundation/host/package-sources": [{ name: "mem", read: async (source: string) => archive(source.slice(4)) }] },
+    sources: { "extension-foundation/host/package-sources": [{ name: "mem", read: async (source: string) => bound ? boundArchive() : archive(source.slice(4)) }] },
     networkAllow: { "extension-foundation/host/network-allow": [] },
     rights: { "extension-foundation/host/rights": oneOwner(ann.id) },
     history: { "extension-foundation/host/plugin-history": createMemoryHistory() },
@@ -400,4 +411,89 @@ test("closing one Host change subscription during delivery preserves its sibling
       yield* Scope.close(second, Exit.void)
     }
   }))
+})
+
+
+test("app-opened views keep separate project authority through revoke and regrant", { timeout: 10000 }, async () => {
+  const entered = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let held = false
+  let settled = false
+  await scenario((area, count, _reads, _origins, connections) => Effect.gen(function* () {
+    yield* installed(area)
+    yield* area.allow(plugin, [{ contribution: `${plugin}/send`, target, object: "every", lasts: "always" }], ann)
+    const grant7 = new AbortController(), grant8 = new AbortController()
+    const already = new AbortController()
+    already.abort()
+    const request = { place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId: "P7" },
+      signal: already.signal, current: () => true, onRevoked: () => assert.fail("not opened") }
+    const refusedAborted = yield* Effect.flip(connections.open("team", ann, () => {}, { openInstance: request }))
+    assert.ok(refusedAborted instanceof HostError)
+    assert.equal(refusedAborted.code, "unavailable")
+    const allowed = new AbortController()
+    const refusedInput = yield* Effect.flip(connections.open("team", ann, () => {}, { openInstance: { ...request, signal: allowed.signal, input: { projectId: 7 } } }))
+    assert.ok(refusedInput instanceof HostError)
+    assert.equal(refusedInput.code, "bad-value")
+    const refusedTarget = yield* Effect.flip(connections.open("team", ann, () => {}, { openInstance: { ...request, signal: allowed.signal, target: "app/other/read" } }))
+    assert.ok(refusedTarget instanceof HostError)
+    assert.equal(refusedTarget.code, "unavailable")
+    const connect = (projectId: string, signal: AbortSignal) => Effect.gen(function* () {
+      const frames: Array<{ kind: string; id?: number; value?: unknown }> = []
+      let revoked = 0
+      let notify = () => {}
+      const wait = async (predicate: (frame: typeof frames[number]) => boolean) => {
+        for (;;) {
+          const found = frames.find(predicate)
+          if (found !== undefined) {return found}
+          await new Promise<void>(resolve => { notify = resolve })
+        }
+      }
+      const connection = yield* connections.open("team", ann, text => { frames.push(JSON.parse(text)); notify() }, {
+        openInstance: { place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId }, signal, current: () => !signal.aborted, onRevoked: () => { revoked += 1 } },
+      })
+      connection.receive(JSON.stringify({ kind: "hello", format: 1 }))
+      yield* Effect.promise(() => wait(frame => frame.kind === "ready"))
+      connection.receive(JSON.stringify({ kind: "watch", id: 1, topic: { part: "place", place: boundPlace } }))
+      const shown = yield* Effect.promise(() => wait(frame => frame.kind === "value" && frame.id === 1))
+      const reference = /"reference":"([^"]+)"/u.exec(JSON.stringify(shown.value))?.[1]
+      assert.ok(reference)
+      const ask = (id: number, object: string) => { connection.receive(JSON.stringify({ kind: "ask", id, command: "callFrom", args: { from: { reference }, target, input: { projectId: object }, open: [] } })) }
+      return { connection, frames, wait, ask, reference, revoked: () => revoked }
+    })
+    const o1 = yield* connect("P7", grant7.signal)
+    const o2 = yield* connect("P7", grant7.signal)
+    const p8 = yield* connect("P8", grant8.signal)
+    assert.notEqual(o1.reference, o2.reference)
+    o1.ask(2, "P8")
+    assert.equal((yield* Effect.promise(() => o1.wait(frame => frame.id === 2))).kind, "refused")
+    assert.equal(count(), 0)
+    yield* Effect.promise(() => o1.connection.close())
+    o2.ask(2, "P7")
+    assert.equal((yield* Effect.promise(() => o2.wait(frame => frame.id === 2))).kind, "answer")
+    p8.ask(2, "P8")
+    assert.equal((yield* Effect.promise(() => p8.wait(frame => frame.id === 2))).kind, "answer")
+    held = true
+    o2.ask(3, "P7")
+    yield* Effect.promise(() => entered.promise)
+    grant7.abort()
+    assert.equal(o1.revoked(), 0)
+    assert.equal(o2.revoked(), 1)
+    assert.equal(p8.revoked(), 0)
+    const fresh7 = new AbortController()
+    const o3 = yield* connect("P7", fresh7.signal)
+    assert.notEqual(o3.reference, o2.reference)
+    release.resolve()
+    yield* Effect.promise(() => release.promise)
+    // The physical owner settles even though its former connection cannot deliver.
+    yield* Effect.promise(async () => { while (!settled) { await new Promise(resolve => setTimeout(resolve, 0)) } })
+    assert.equal(o2.frames.some(frame => frame.id === 3 && frame.kind === "answer"), false)
+    held = false
+    o3.ask(2, "P7")
+    assert.equal((yield* Effect.promise(() => o3.wait(frame => frame.id === 2))).kind, "answer")
+    p8.ask(3, "P8")
+    assert.equal((yield* Effect.promise(() => p8.wait(frame => frame.id === 3))).kind, "answer")
+    yield* Effect.promise(() => o2.connection.close())
+    yield* Effect.promise(() => o3.connection.close())
+    yield* Effect.promise(() => p8.connection.close())
+  }), () => {}, async () => { if (held) { entered.resolve(); await release.promise; settled = true } }, true)
 })

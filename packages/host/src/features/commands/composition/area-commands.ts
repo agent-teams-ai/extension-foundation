@@ -1,6 +1,6 @@
 import type { Submissions } from "./submissions.ts"
 import { callFrom } from "./call-from.ts"
-import { viewItems } from "./view-items.ts"
+import { openView, viewItems } from "./view-items.ts"
 import { assetFile } from "./asset-file.ts"
 import { watchState } from "./watch-state.ts"
 import type { ViewCommands } from "../contracts/view.ts"
@@ -29,6 +29,7 @@ export function areaCommands(wired: Wired, state: AreaState, gate: Gate, submiss
     closeReviews: (connection) => { state.reviews.disconnect(connection) },
     changes: (listener) => state.changes.watch(area, listener),
     viewItems: (place, by) => reading(gate, viewItems(wired, state, place, by)),
+    openView: (request, by) => state.queue.withPermit(reading(gate, openView(wired, state, request, by))),
     assetFile: (from, view, part) => reading(gate, assetFile(wired, state, { source: from, view, part }))
       .pipe(Effect.mapError((failure) => failure instanceof CallFailed ? failure : new CallFailed({ code: "failed", retry: "later" }))),
     callFrom: (...[from, target, request, by]: Parameters<ViewCommands["callFrom"]>) => {
@@ -36,7 +37,7 @@ export function areaCommands(wired: Wired, state: AreaState, gate: Gate, submiss
         const input = structuredClone(request.input)
         const open = structuredClone(request.open)
         const actor = { ...by }
-        return Effect.andThen(gate.open, callFrom(wired, state, { from, target, input, by: actor, open }))
+        return Effect.andThen(gate.open, callFrom(wired, state, { from, target, input, by: actor, open, ...(request.instance === undefined ? {} : { instance: request.instance }) }))
           .pipe(Effect.mapError((failure) => failure instanceof CallFailed ? failure : new CallFailed({ code: "failed", retry: "later" })))
       } catch { return Effect.fail(new CallFailed({ code: "bad-value", retry: "never" })) }
     },
