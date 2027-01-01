@@ -3,7 +3,7 @@ import { HostError } from "@extension-foundation/host";
 import Type from "typebox";
 import { Compile } from "typebox/compile";
 import { CommandError, commandTable, type Command } from "./commands.ts";
-import { openApplication } from "./application.ts";
+import { openApplication, StartupCleanupPending, StartupCleanupUnresolved } from "./application.ts";
 
 // One JSON command per stdin line, one JSON reply per stdout line, logs on stderr.
 // Usage: node main.ts <data directory>. The process ends when stdin ends.
@@ -44,7 +44,28 @@ async function answer(commands: ReadonlyMap<string, Command>, line: string): Pro
 
 async function main(directory: string | undefined): Promise<void> {
   if (directory === undefined) throw new Error("usage: node main.ts <data directory>");
-  const application = await openApplication(directory, { connections: process.argv[3] === "--connections" });
+  let application: Awaited<ReturnType<typeof openApplication>>;
+  try { application = await openApplication(directory, { connections: process.argv[3] === "--connections" }); }
+  catch (error) {
+    if (error instanceof StartupCleanupUnresolved) {
+      process.stderr.write('{"code":"notes-startup-cleanup-unresolved"}\n');
+      for await (const _line of createInterface({ input: process.stdin, crlfDelay: Infinity })) { /* no commands were admitted */ }
+      error.keepGuard();
+      throw error.cause;
+    }
+    if (!(error instanceof StartupCleanupPending)) throw error;
+    process.stderr.write('{"code":"notes-startup-cleanup-pending"}\n');
+    try {
+      // The normal input owner keeps the existing close handle until caller shutdown.
+      for await (const _line of createInterface({ input: process.stdin, crlfDelay: Infinity })) { /* no commands were admitted */ }
+    } finally {
+      try {
+        const report = await error.close();
+        if (!report.complete || !report.settled) process.stderr.write('{"code":"notes-cleanup-pending"}\n');
+      } catch { process.stderr.write('{"code":"notes-cleanup-pending"}\n'); }
+    }
+    throw error.cause;
+  }
   const connections = application.connections;
   try {
     const commands = commandTable(application);
