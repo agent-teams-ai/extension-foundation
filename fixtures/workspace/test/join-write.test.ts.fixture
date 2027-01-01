@@ -69,9 +69,12 @@ test('installed Bob creates a task in Workspace and the Host reopens without cro
   const fixture = JSON.parse(await readFile(join(input, 'fixture.json'), 'utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }, { seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }] }
   const [first, other] = fixture.projects
   const acme = join(input, 'acme.plugin.tgz'), bob = join(input, 'bob.plugin.tgz')
+  const choiceCase = process.env['EF_WORKSPACE_CHOICE_REOPEN'] === '1'
+  const carol = join(input, 'carol.plugin.tgz')
   const hash = async (path: string) => createHash('sha256').update(await readFile(path)).digest('hex')
   assert.equal(await hash(acme), '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453')
   assert.equal(await hash(bob), 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750')
+  if (choiceCase) assert.equal(await hash(carol), 'db59d5264296b68e9a7d1a0daf483571c6d656459991f2de1972edf2adddbe19')
   const rootData = await mkdtemp(join(tmpdir(), 'ef-workspace-gm-')); data = rootData
   const record = await open(marker, 'a')
   try { await record.writeFile(JSON.stringify({ gmData: rootData }) + '\n'); await record.sync() } finally { await record.close() }
@@ -127,9 +130,17 @@ test('installed Bob creates a task in Workspace and the Host reopens without cro
     try { app = await openWorkspaceApplication(ports, { capabilities, rights: policy.rights }) }
     catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
     const areaA = await app.host.area('org-a'), areaB = await app.host.area('org-b')
+    let replacement: string | undefined
     for (const area of [areaA, areaB]) {
-      for (const archive of [acme, bob]) {
+      for (const archive of choiceCase ? [acme, bob, carol] : [acme, bob]) {
         const preview = await area.preview('file:' + archive, admin)
+        if (archive === carol) {
+          const candidates = preview.manifest.contributes.filter(item => item.action === 'replace' && item.target === createTask.op)
+          assert.equal(candidates.length, 1)
+          const candidate = candidates[0]!.id
+          if (replacement !== undefined) assert.equal(candidate, replacement)
+          replacement = candidate
+        }
         assert.equal((await area.install(preview.preview, admin)).status, 'selected')
       }
       await area.allow('bob/history', [
@@ -262,6 +273,15 @@ test('installed Bob creates a task in Workspace and the Host reopens without cro
     await assert.rejects(async () => call(createTask, { projectId: 'P8', title: 'forbidden' }))
     assert.equal(writes.length, beforeDenied)
     assert.deepEqual(await db.listTasks('org-b', admin.id, 'P8'), [])
+    if (choiceCase) {
+      assert.ok(replacement)
+      const reviewed = await areaA.inspectChoice(createTask.op, replacement, admin)
+      assert.equal(reviewed.selected, undefined)
+      assert.ok(reviewed.choices.includes('use'))
+      await areaA.chooseReviewed(reviewed.preview, 'use', admin)
+      assert.equal((await areaA.inspectChoice(createTask.op, replacement, admin)).selected, replacement)
+      assert.equal((await areaB.inspectChoice(createTask.op, replacement, admin)).selected, undefined)
+    }
     if (process.env['EF_WORKSPACE_JOIN_CASE'] === 'loss') {
       const inspector = new Client({ host: socket, database: 'postgres', user: 'ef_owner' })
       await inspector.connect()
@@ -304,6 +324,12 @@ test('installed Bob creates a task in Workspace and the Host reopens without cro
     const reopenedA = await app.host.area('org-a'), reopenedB = await app.host.area('org-b')
     assert.ok((await reopenedA.list()).some(value => value.plugin === 'bob/history' && value.status === 'running'))
     assert.ok((await reopenedB.list()).some(value => value.plugin === 'bob/history' && value.status === 'running'))
+    if (choiceCase) {
+      assert.ok(replacement)
+      assert.equal((await reopenedA.inspectChoice(createTask.op, replacement, admin)).selected, replacement)
+      assert.equal((await reopenedB.inspectChoice(createTask.op, replacement, admin)).selected, undefined)
+      t.diagnostic('workspace-test-choice-reopened-without-reselection')
+    }
     assert.deepEqual(await db.listTasks('org-a', admin.id, 'P7'), stored)
     assert.deepEqual(await db.listTasks('org-b', admin.id, 'P8'), [])
     const reopened = await connect(reopenedA, 'org-a', admin, 'P7')
