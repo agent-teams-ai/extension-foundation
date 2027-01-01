@@ -141,7 +141,7 @@ declared needs. Reuse the existing scenario assertions:
 | Action | Expected result |
 | --- | --- |
 | Default task with Carol rule | `[Team] abcd`, exactly one SQLite row |
-| Tabs and nested point | Overview, Log and Risk at their owned points |
+| Tabs and nested point | Overview, Log and Risk at their owned points. Use [P4.1a](#p41a--mount-an-installed-child-inside-one-open-view) to prove visible nesting. |
 | Explicitly choose Carol replacement | `local-1`; SQLite row count unchanged |
 | Disable History at current revision | Projects running; History disabled; dependent Carol waiting with that reason |
 | Call Projects again | A new valid project record |
@@ -330,6 +330,90 @@ loader if it does not. A browser launch failure is not an isolation result.
 Screenshots compare before/with/after on the same machine. Missing engines and
 contracts remain pending; one supported surface can still prove the current
 local milestone.
+
+### P4.1a — Mount an installed child inside one open view
+
+Start as soon as one installed Bob view works. This is the nested panel
+case from [local authoring](plugin-authoring.md#3-independent-author-and-contribution-chain-b2b5-i6).
+It does not depend on the full browser matrix, native menus, live replacement
+or a catalog. The first target is a real React page with the installed Bob
+and Carol files. Keep a headless contribution list and a simulated DOM result
+as separate evidence.
+
+**Who owns the decision.** Bob contributes a History tab to the Projects
+point. Bob owns the typed `entryPanels` point. Carol imports that contract
+and contributes Risk. The Host can serve this direct child only through the
+specific open Bob view. Keep the existing root subscription restricted.
+Bob's parent point belongs to Projects. That fact does not give Bob access
+to other points owned by Projects. Carol gains no rights held by Bob.
+
+1. **Reproduce the missing panel.** Inspect the selected manifests and
+   installed entry files. Confirm Bob declares the panel point and Carol
+   contributes to that exact point. With Carol enabled, prove the Host sees
+   the contribution, then check whether the page actually mounts it inside
+   Bob. Record which boundary first loses it. Do not manufacture a row in
+   the renderer or load Carol from the application source tree.
+2. **Authorize the subscription in the Host.** Resolve the caller's live
+   opening using its authenticated session, area, selected installation,
+   contribution and generation. Resolve the child point through the active
+   manifest of the plugin that supplies that view. Check the exact owner,
+   point kind, operation, contract and input before observing or listing
+   children. Apply the existing selection and permission checks to each
+   contributor. Reject a missing or ambiguous owner. A name prefix, matching
+   schema, UI filter or caller-supplied plugin ID cannot prove ownership.
+3. **Keep input and authority separate.** The fixture opens Bob with
+   `{ projectId: "P7" }`. Bob renders its point with `{ entryId: "latest" }`.
+   Carol receives only the validated child input. Keep project restrictions
+   in the Host. Resolve child references and their allowed files, state and
+   operations against the child contribution and its own permissions. Check
+   the live parent chain before protected work and before delivery. Never
+   reuse the root opening as Carol's call context. A panel with no declared
+   calls must still render without acquiring a dummy capability.
+4. **Reuse the existing lifetime.** Bind subscriptions and pending work to
+   the opening in the existing Host scope. Two openings can share a source
+   identity without sharing a subscription or a revocation decision. Use the
+   existing scoped Effect path where it owns interruption and cleanup. Keep
+   the public descriptor and renderer independent of the executor. Neither
+   the application nor a renderer needs a second graph or permission table.
+   Scope each child placement to its opening, point and instance. Two rows
+   rendering the same point must not share input or disposal. When an opening
+   retires, detach its subscriptions without waiting for an idle cache timer.
+   A reconnect must not subscribe again for that opening.
+5. **Check the actual view and its removal.** With Carol absent, Bob still
+   works. Enable Carol and observe one `Risk of latest` inside the selected
+   Bob view. Disable Carol and observe removal of her panel while Bob and
+   unrelated siblings keep working. Restore her other changes as in P3.1.
+   Enable Carol again and observe one fresh panel.
+   Record the loaded file identities and mount and cleanup counts.
+
+Run the following variations independently on the same installed inputs.
+Use barriers in the TEST harness and capture the expected refusal or drop
+at the specified boundary. An unrelated exception is a failed test.
+
+| Change one fact | Required observation |
+| --- | --- |
+| Use another owner's point, a closed opening, a reference from another session, or an invalid child input. | No child subscription, asset delivery or mount. The valid sibling still works. |
+| Open the same Bob tab twice for P7. Close the first while its child is mounting. | Revoke access to that subtree immediately. No late display. Dispose any late mount once. The second panel still works. |
+| Hold a successful child reply in a fixture that declares a call. Close the parent, release the reply and invoke a saved callback. | No stale delivery or new effect. A fresh opening rejects the old reference. |
+| Disable the parent generation with both views open. | Both child subscriptions detach. Stop new work first, settle admitted work, close descendants before releasing their parent and account for any failed cleanup. |
+| Remove only the project read grant. | Apply C3.3 to data access. Do not treat this as a view close or transfer the revoked right to a child. |
+
+**Observe physical completion.** Hold a child finalizer with a TEST barrier,
+then close its parent twice. Both references must be unusable immediately.
+While held, assert that the parent has not released the resource still used
+by the child. Release the barrier and observe one child completion before
+one parent release. A component unmount, a cancellation request or a timeout
+cannot establish that ordering. Observe the actual owner of each cleanup.
+The end of a Host request alone says nothing about a pending renderer mount.
+If a close only signals cancellation, identify the missing completion
+observation there. Keep that claim pending until it can be measured.
+
+For the first supported renderer, retain a failing control with the child
+file withheld. Bob must remain usable and the child must not appear from
+a fallback. For another renderer or the second synthetic Host, reuse the
+same archives and Host contract. Keep application policy and composition
+in their respective Hosts. Record any required product-specific workaround
+as a gap before claiming reuse.
 
 ### P4.2 — Nested menus and native Electron window
 
