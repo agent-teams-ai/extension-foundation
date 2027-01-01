@@ -10,7 +10,7 @@ import { relayChildFrame } from "./child-frame.js";
 import { notesDocument, notesResource, sameNotesDocument } from "./app-origin.js";
 import { ClaimError, createClaimBroker } from "./claim-broker.js";
 import { claimLimits } from "./claim-config.js";
-import { c33WindowProjects } from "./c33-config.js";
+import { c33ChildEntry, c33WindowProjects } from "./c33-config.js";
 import { transportRequest } from "./transport-request.js";
 import { desktopLaunchInputs } from "./launch-input.js";
 
@@ -41,7 +41,7 @@ app.disableHardwareAcceleration();
 const profile = process.env["EF_NOTES_PROFILE"] ?? "local";
 if (profile !== "local" && profile !== "other") throw new Error("notes-profile-invalid");
 const launch = { node, data, profile };
-const createChild = () => spawn(launch.node, [fileURLToPath(new URL("../../src/main.ts", import.meta.url)), launch.data, "--connections"], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, EF_NOTES_PROFILE: launch.profile } });
+const createChild = () => spawn(launch.node, [fileURLToPath(new URL(c33ChildEntry ?? "../../src/main.ts", import.meta.url)), launch.data, "--connections"], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, EF_NOTES_PROFILE: launch.profile } });
 let child = createChild();
 let childEnded = false;
 let reconnecting = false;
