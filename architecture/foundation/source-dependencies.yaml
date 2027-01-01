@@ -83,9 +83,11 @@ boundaries:
     dependencyMode: development
     roots:
       - fixtures/workspace/src/plugin-storage.ts
+      - fixtures/workspace/src/application.ts
       - fixtures/workspace/test
     entrypoints:
       - fixtures/workspace/src/plugin-storage.ts
+      - fixtures/workspace/src/application.ts
       - fixtures/workspace/test/plugin-storage.test.ts
       - fixtures/workspace/test/plugin-storage-input.test.ts
     allow:
