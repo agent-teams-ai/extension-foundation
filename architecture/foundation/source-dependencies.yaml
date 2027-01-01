@@ -158,9 +158,12 @@ boundaries:
       - fixtures/notes/desktop/app-origin.ts
       - fixtures/notes/desktop/claim-broker.ts
       - fixtures/notes/desktop/claim-config.ts
+      - fixtures/notes/desktop/c33-config.ts
+      - fixtures/notes/desktop/transport-request.ts
       - fixtures/notes/desktop/launch-input.ts
     entrypoints:
       - fixtures/notes/desktop/claim-broker.ts
+      - fixtures/notes/desktop/transport-request.ts
       - fixtures/notes/desktop/main.ts
       - fixtures/notes/desktop/child-frame.ts
       - fixtures/notes/desktop/app-origin.ts
@@ -270,6 +273,9 @@ boundaries:
     roots:
       - fixtures/notes/e2e/typed-app-call-staged.test.ts
       - fixtures/notes/e2e/c33-installed.check.ts
+      - fixtures/notes/e2e/c33-electron-wiring.test.ts
+      - fixtures/notes/e2e/c33-electron-wiring.ts
+      - fixtures/notes/e2e/c33-renderer-setup.ts
       - fixtures/notes/e2e/combined-fixtures.test.ts
       - fixtures/notes/e2e/migration.test.ts
       - fixtures/notes/e2e/removal-recovery.test.ts
@@ -352,6 +358,7 @@ boundaries:
         - typebox
         - "@hana/desk"
         - playwright
+        - react
         - esbuild
         - "@extension-foundation/host"
         - "@extension-foundation/core"
