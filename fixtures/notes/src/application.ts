@@ -71,7 +71,7 @@ export async function openApplication(directory: string, options: {
     /** Optional synthetic setup uses the existing area before any connection is admitted. */
     readonly prepare?: (area: Area) => Promise<void>;
   };
-} = {}): Promise<Application & { readonly connections: ReturnType<typeof connectionLines> | undefined }> {
+} = {}): Promise<Omit<Application, "close"> & { readonly close: () => Promise<CleanupReport>; readonly connections: ReturnType<typeof connectionLines> | undefined }> {
   const account = connectionAccount(process.env["EF_NOTES_PROFILE"]);
   const orm = await openDatabase(directory);
   let connections: ReturnType<typeof connectionLines> | undefined;
