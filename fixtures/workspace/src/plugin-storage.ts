@@ -8,6 +8,7 @@ import type { Json, PackageContents } from '@extension-foundation/core'
 import { pluginResourceLimit, snapshotPackage, validateResourceTuple, verifiedResource } from '@extension-foundation/host'
 import type { HistoryLine, PluginFiles, PluginHistory, PluginStorage, SecretStore, StoredRecord } from '@extension-foundation/host'
 import { createMemoryHistory } from '@extension-foundation/host/testing'
+import { importVerifiedWorkspaceFile } from './verified-loader.ts'
 
 /** A disposable TEST database only. This is not a production adapter or an E1 Host. */
 export interface WorkspaceStorage {
@@ -284,7 +285,7 @@ export async function openWorkspaceStorage(config: ClientConfig, options: { read
         }
         await writeFile(join(directory, 'package.json'), JSON.stringify({ type: 'module' }))
         if (!live) throw new Error('workspace-test-owner-lost')
-        const module: unknown = await import(pathToFileURL(inside(moduleRoot, path)).href)
+        const module = await importVerifiedWorkspaceFile(pathToFileURL(inside(moduleRoot, path)).href)
         if (!live) throw new Error('workspace-test-owner-lost')
         return module
       }),
