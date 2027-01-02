@@ -3,8 +3,8 @@
   "archives": {
     "A.tgz": "d2528b4e9d5cac81884a1297f5bcccd43f1b8a6cbf67f9a85bb4475728224957",
     "B.tgz": "c377dd49d6a0a5950b6c7f9f01649c7c80800a553e2988e9cbf58e1fb19bf25e",
-    "ef-host.tgz": "d44a0815664d570cf12f46d0426e7005e68c269fc94655f79a9ded63ca1abaa0",
-    "ef-core.tgz": "a99fbe08eeb56fd74955dd6f4d5a7308173f94b0b7d5ca4f18485128bf9f7114",
+    "ef-host.tgz": "a07e7d119639a0c8dae4817c67d29f2b2e1ecd038104e6212a2a841758744c65",
+    "ef-core.tgz": "f629840a7444a90f0dbde23fb083356d9006b491e7f5d8407545d8d0996e1b76",
     "acme-sdk.tgz": "c8b21def12ffbf462952425e823dbca9775fadc4d1dd65a1de12df9c72197807",
     "notes-sdk.tgz": "00b086f9e67fb6091048d9daa89a3027f623466d30c49e4501551030cea0afff",
     "history-sdk.tgz": "ca55159b573494597bd591575fcab2369de8758426d149630849da0c9db2c9f2",
@@ -16,8 +16,8 @@
     "fixture.json": "80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7"
   },
   "prepared": {
-    "join-publication.test.ts": "01cef31e43e8d7835b9c758ae02e7f7928930481befe820945f966ec80314eb2",
-    "pnpm-lock.yaml": "8834228d38e18557f10e7c88190ce2cff93e8871c90cf2fef0258722bad5d2f8",
+    "join-publication.test.ts": "f18a2b0605469ed6c5392360c42cdbc7465427b776fb268f029a10c2099e7097",
+    "pnpm-lock.yaml": "c4ec7b567dcf7566e3b0bceac924c253cdb60af63d2740f8fbdb927f4d899be4",
     "workspace/plugin-storage.ts": "aba5c4714828dbb48bc5bb6bdc4313bd07059212f9ae4760abd3da15cd857392",
     "workspace/application.ts": "fa7fa6d837603ef21fcbf5eb37ea349422ea507022ec2da9b94b93417d056ef4",
     "workspace/application-data.ts": "f5aebae5a28728934b1edbd1f9e4f2ae04333a1a599b94a7b1d32c5a612c8b1e",

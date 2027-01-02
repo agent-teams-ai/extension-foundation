@@ -101,7 +101,7 @@ packages:
         optional: true
 
   '@extension-foundation/core@file:../input/ef-core.tgz':
-    resolution: {integrity: sha512-uRg8yRiZ4Crs0PEzs/0xkIXoIkddamgZVQDjmuuzSeT8Z+6Yt+rYCtuOLzZHkURgzEJ9RUBDj17ZH8V8CNK7HQ==, tarball: file:../input/ef-core.tgz}
+    resolution: {integrity: sha512-PKHmoPs56gY8UGNeqexa1IINMHqBGnUg31cuCBwecfyRJqQ+eqDW05Q6+NFhm7llsNBHZ3jVr54URAm3Gd1gUw==, tarball: file:../input/ef-core.tgz}
     version: 0.2.0
     engines: {node: '>=24.22.3 <25 || >=26.12.1 <27'}
     peerDependencies:
@@ -111,7 +111,7 @@ packages:
         optional: true
 
   '@extension-foundation/host@file:../input/ef-host.tgz':
-    resolution: {integrity: sha512-27kZRDIJ4Ra7xNOXSmRlpTjvtEjIRXGGUIRzGFhe0P8BCIXqlMY+XK4xApeT/1vvw3SOdUfjhlmu+62daVslYQ==, tarball: file:../input/ef-host.tgz}
+    resolution: {integrity: sha512-KsTjWTUXTbXY/9gSHZInmISWVgWnSDeeEoTfX+CKB1dXwaKxv6GkAZcmaipjlmHb4ScAUj8zm4pEWKA/QZpHgA==, tarball: file:../input/ef-host.tgz}
     version: 0.2.0
     engines: {node: '>=24.22.3 <25 || >=26.12.1 <27'}
     peerDependencies:

@@ -36,7 +36,7 @@ test('PostgreSQL committed update with a lost reply reconciles its original type
   const firstArchive = join(input, 'A.tgz'), nextArchive = join(input, 'B.tgz')
   assert.equal(await sha(firstArchive), 'd2528b4e9d5cac81884a1297f5bcccd43f1b8a6cbf67f9a85bb4475728224957')
   assert.equal(await sha(nextArchive), 'c377dd49d6a0a5950b6c7f9f01649c7c80800a553e2988e9cbf58e1fb19bf25e')
-  assert.equal(await sha(hostArchive), 'd44a0815664d570cf12f46d0426e7005e68c269fc94655f79a9ded63ca1abaa0')
+  assert.equal(await sha(hostArchive), 'a07e7d119639a0c8dae4817c67d29f2b2e1ecd038104e6212a2a841758744c65')
   let ports, app, area, operation = '', savedRequest, commits = 0, lost = 0, outage = false
   let startupUnresolved = false, complete = false, failure, clusterIdentity
   const openOwner = async (initialize, inject) => {

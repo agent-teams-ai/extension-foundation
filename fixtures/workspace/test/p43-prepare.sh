@@ -34,7 +34,7 @@ if test "${P43_HOST93E:-0}" = 1; then
 SHA
   )
 else
-  host_sha=d44a0815664d570cf12f46d0426e7005e68c269fc94655f79a9ded63ca1abaa0
+  host_sha=a07e7d119639a0c8dae4817c67d29f2b2e1ecd038104e6212a2a841758744c65
 fi
 printf '%s  %s\n' "$host_sha" "$input/ef-host.tgz" | sha256sum -c
 (cd "$input" && sha256sum -c <<'SHA'
@@ -43,7 +43,7 @@ d808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750  bob.plugin.tgz
 ca55159b573494597bd591575fcab2369de8758426d149630849da0c9db2c9f2  history-sdk.tgz
 c8b21def12ffbf462952425e823dbca9775fadc4d1dd65a1de12df9c72197807  acme-sdk.tgz
 00b086f9e67fb6091048d9daa89a3027f623466d30c49e4501551030cea0afff  notes-sdk.tgz
-a99fbe08eeb56fd74955dd6f4d5a7308173f94b0b7d5ca4f18485128bf9f7114  ef-core.tgz
+f629840a7444a90f0dbde23fb083356d9006b491e7f5d8407545d8d0996e1b76  ef-core.tgz
 28af90220718db68f400362dfb081302631803ea37401ebf0c8e1d61326ff63f  gm-node-core.tgz
 bd57876e0db36776306764bad83717f615f0c1d2ac81ac6f8c3c1a008f228ede  gm-node-assembly.tgz
 aab43a315247050ac2315913bdbcbce6304196265b940d367d86042810266a7b  gm-node-resources.tgz
@@ -74,7 +74,7 @@ fi
 51f7eae78f293ff55c51ba6c9009bd2aca4d0851ac16bbd143be6b01fda9574d  p43-inputs/notes/pnpm-lock.yaml
 6a037b42e58cdd0fa366008dc2be51ceeac30b8a6267c14653978cc2775b6945  p43-inputs/notes/pnpm-workspace.yaml
 dfcc4db5d8dd34e008c265804b5ab2c99e4010e3bc80a8431837efd92222541d  p43-inputs/workspace/package.json.template
-8834228d38e18557f10e7c88190ce2cff93e8871c90cf2fef0258722bad5d2f8  p43-inputs/workspace/pnpm-lock.yaml
+c4ec7b567dcf7566e3b0bceac924c253cdb60af63d2740f8fbdb927f4d899be4  p43-inputs/workspace/pnpm-lock.yaml
 6a037b42e58cdd0fa366008dc2be51ceeac30b8a6267c14653978cc2775b6945  p43-inputs/workspace/pnpm-workspace.yaml
 a7923f46a2521c4bf53d10e43c57017c2bf57daa33da5bd56add88ea9826d1cc  paired-child.ts.fixture
 d219737f6cc43537a0e26a984ecdbf5a75f868e3b71d7eceb2d6ae2abc48ec0a  p43-supervisor.mjs.template
