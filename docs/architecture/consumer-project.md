@@ -35,8 +35,16 @@ and `"private": true`. Install the exact published versions; the release guide
 
 ```sh
 npm install --save-exact @extension-foundation/core@0.3.0 @extension-foundation/host@0.3.0
-npm install --save-dev --save-exact @extension-foundation/kit@0.3.0
+npm install --save-dev --save-exact @extension-foundation/kit@0.3.0 typescript@7.0.2
 ```
+
+`check`, `pack` and `try` compare the author's TypeScript with the verified
+`7.0.2` toolchain beside the Kit, so install `typescript@7.0.2` in the project
+that holds the Kit as well as in the plugin. If the generated plugin manifest
+names an older version line than the one installed here, update its
+`@extension-foundation/core` and `@extension-foundation/host` entries to the same
+version before `npm install`. The exact commands and their failures on `0.3.0`
+are recorded in [the E6 record](../qualification/e6-independent-author-0.3.0.md).
 
 Create the files of a plugin for a place of the application, review the folder and
 its dependencies, then check and pack it. A new project grants no trust in its own

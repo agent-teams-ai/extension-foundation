@@ -76,7 +76,7 @@ on the pre-release archives therefore does not transfer to these bytes.
 | Packed conformance of the published archives | Install the seven `0.3.0` archives in clean projects on Linux, macOS and Windows with npm, pnpm, Yarn and Bun; type-check; run the Host in Node, `host/client` and `host/dom` in a page and the Kit `create` → `check` → `try` → `pack`; add the missing `host` and `kit` steps to `package-conformance.yml` | release tooling; owner decides the reference systems |
 | E1–E4, H1–H5, D6, I7, I8a–c, K2b/c on the `0.3.0` bytes | Re-observe the fixture proofs on the published archives, or record that the owner accepts the pre-release results | plugin integration |
 | Documents an author needs | "Add plugins to your application" for the three shapes, permissions explained for an author, the refusal-code list and the limits of this release | architecture documentation |
-| E6: two independent authors | Two fresh agents that have no access to this repository, same three tasks, the `0.3.0` archives and the documents | team lead; owner |
+| E6: two independent authors | Two fresh agents that have no access to this repository, same three tasks, the `0.3.0` archives and the documents. Synthetic shape recorded in [the E6 record](e6-independent-author-0.3.0.md): both authors passed the three tasks, with corrections listed there; formal closure needs the document corrections and a repeat pass | team lead; owner |
 | E7: independent review and publication recovery | Two read-only reviews of the whole Host path; recovery instructions for a partial upload; the clean registry install and first-plugin run after promotion | reviewer the owner selects; owner |
 
 ## Boundaries
