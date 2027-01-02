@@ -77,7 +77,10 @@ if (process.env.EF_FANOUT_BROKEN === '1') {
   await mkdir(brokenFolder)
   await writeFile(join(brokenFolder, 'package.json'), JSON.stringify({ name: '@scale/broken', version: '1.0.0', displayName: 'Scale broken', private: true, type: 'module', dependencies: { '@extension-foundation/core': coreVersion, typebox: '1.4.12' }, devDependencies: { typescript: '7.0.2' } }))
   await writeFile(join(brokenFolder, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2024', module: 'preserve', moduleResolution: 'bundler', lib: ['ES2024', 'DOM'], types: [], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, skipLibCheck: false, noEmit: true }, include: ['*.ts'] }))
-  await writeFile(join(brokenFolder, 'plugin.ts'), "import { definePlugin } from '@extension-foundation/core';\nthrow new Error('scale-broken-module');\nexport default definePlugin({ id: 'scale/broken', contributes: [] });\n")
+  // A schedule interval the Host refuses: Kit accepts `every: '0m'` (`${number}m`), the Host's own
+  // interval reader needs a non-zero count, and the start of that plugin fails while the rest run.
+  await writeFile(join(brokenFolder, 'plugin.ts'), "import { definePlugin, schedule } from '@extension-foundation/core';\nexport default definePlugin({ id: 'scale/broken', contributes: [schedule.add('tick', { every: '0m', run: () => import('./tick') })] });\n")
+  await writeFile(join(brokenFolder, 'tick.ts'), "export async function run() { return undefined }\n")
   broken = { id: 'scale/broken', ...(await pack(brokenFolder)) }
 }
 const manifest = {
