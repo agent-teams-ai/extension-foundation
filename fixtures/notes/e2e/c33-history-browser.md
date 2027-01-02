@@ -97,6 +97,23 @@ Two runs on two different byte sets; the first result stays attached to its byte
   02bdfdfe…`, `package.json 34e0b6b9…`
 - carrier `verdict exit=0 markers=0 settled=true`; test `pass 1 fail 0`, 7 reads
 
+**Run 3 (GM canonical cohort 5303c6b7, from #186's vendor archives)**
+- `c33-history-browser.test.ts` `21c29722abc93ec44f350b5dea3aa8169fb69e9d729f4ce006c1b35f02e3d34b`
+- `src/application.ts` `624a6cbff711ec09005802466f0e44052ea319d5c5c05b261c50d4c175ca0238`
+- `@get-modular` from the vendored files: core `799771db…`, assembly `85f2833c…`,
+  resources `e53066c8…`, conformance `4939c7db…`, effect `edd92346…`;
+  `gm/` from GM `5303c6b73c4807de64451d2e27e0809cf8340121`
+  (`open-file-project-store.ts` `3ad68297…`; the fixture source changed only there
+  against `81093164`). `live-module-updates 0.6.0` (`bb63ce51…`) is in the cohort but
+  not installed here — the Notes browser path does not consume it.
+- carrier `verdict exit=0 signal=null markers=0 settled=true`, exit 0; test
+  `✔ … (5622 ms)`, `pass 1 fail 0`, 10 view reads.
+- `c33-installed.sh`, `c33-installed.check.ts`, `c33-package.json` and
+  `c33-pnpm-lock.yaml` now pin this cohort (GM `5303c6b7`, Projects fixture tree
+  `c5f1c8f6…`, `packages/assembly` tree `aa669ce1…`, the three `get-modular-*.tgz`
+  archives and their SRIs). Runs 1 and 2 used the earlier cohort (see the
+  R2/R3 table below) and keep their own results.
+
 **Carrier negative control** (`c33-pending-child.mjs` sha256 `f2cc2b9f…`):
 child alive at +2000 ms and +4000 ms with `notes-startup-cleanup-pending`, released
 once, then `notes-cleanup-pending` on the child's own exit; carrier
@@ -132,3 +149,13 @@ The installed cohort this run used is **not** GM's §1 cohort:
 `file:` archives the app was installed from; the same-named npm versions are
 different bytes in both cohorts. So these observations stand for these bytes only
 and are **not** a qualification of the §1 R2/R3 cohort.
+
+Run 3 is on the cohort #186 vendors (source GM `5303c6b7`): core `799771db…`,
+assembly `85f2833c…`, resources `e53066c8…` and conformance `4939c7db…` equal GM §1;
+`@get-modular/effect 0.4.0` `edd92346…` is additional (not in GM §1); and the
+vendored `live-module-updates 0.6.0` `bb63ce51…` (56272 B, source `58e03be4`) is
+**not** the archive in GM's pointer §3 (`a1018b3c…`, 55763 B, source `00c6b3cd`).
+Hashes are pinned, so the result carries to #186's merge; #186 was still open at
+`953512d7` when run 3 executed. `c33-installed.sh` and its check still pin Node
+26.12.1 and pnpm 11.20.0; run 3 executed the browser template directly on Node
+26.11.1 with the vendored archives unpacked into the app's `node_modules`.

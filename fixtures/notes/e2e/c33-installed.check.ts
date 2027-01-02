@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 // Scoped Linux/JSDOM read witness, not the complete C3.3 or I8b matrix.
 // Explicit TEST entry: node --test fixtures/notes/e2e/c33-installed.check.ts.
 // EF_C33_TEST_APP and EF_C33_INPUT identify the isolated sibling app and inputs;
-// EF_C33_GM names the exact 81093164 checkout used to materialize app/gm.
+// EF_C33_GM names the exact 5303c6b7 checkout used to materialize app/gm.
 const here = dirname(fileURLToPath(import.meta.url));
 const repository = resolve(here, "../../..");
 const expected = {
@@ -21,9 +21,9 @@ const expected = {
   "notes-sdk.tgz": "00b086f9e67fb6091048d9daa89a3027f623466d30c49e4501551030cea0afff",
   "ef-core.tgz": "a99fbe08eeb56fd74955dd6f4d5a7308173f94b0b7d5ca4f18485128bf9f7114",
   "ef-host.tgz": "22ad1f28bf4445c8f377fd6b8f1153e00e92b0cd959232a210e1691cd3df867b",
-  "gm-node-core.tgz": "28af90220718db68f400362dfb081302631803ea37401ebf0c8e1d61326ff63f",
-  "gm-node-assembly.tgz": "bd57876e0db36776306764bad83717f615f0c1d2ac81ac6f8c3c1a008f228ede",
-  "gm-node-resources.tgz": "aab43a315247050ac2315913bdbcbce6304196265b940d367d86042810266a7b",
+  "get-modular-core-0.9.0.tgz": "799771dbb641c2172098819fa95e4fcdfb5d2216bd18d775eb7883e83dc1041a",
+  "get-modular-assembly-0.9.0.tgz": "85f2833cd2e21b23ab9211806b7a878e83d9d9ff2d7a422a8d74054e8b6047d4",
+  "get-modular-resources-0.3.0.tgz": "e53066c853502148f17f774389916eaeb1020a9300ad62b1410291c46cb2aab0",
   "fixture.json": "80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7",
 } as const;
 const sha256 = async (path: string) => createHash("sha256").update(await readFile(path)).digest("hex");
@@ -52,8 +52,8 @@ test("clean installed Bob retains a revoked project read without closing its vie
     await readFile(join(repository, "patches/@mikro-orm__core@7.2.14.patch")));
   const packages = [
     ["@extension-foundation/core", "ef-core.tgz"], ["@extension-foundation/host", "ef-host.tgz"],
-    ["@get-modular/assembly", "gm-node-assembly.tgz"], ["@get-modular/core", "gm-node-core.tgz"],
-    ["@get-modular/resources", "gm-node-resources.tgz"], ["@test/projects-history-contract", "history-sdk.tgz"],
+    ["@get-modular/assembly", "get-modular-assembly-0.9.0.tgz"], ["@get-modular/core", "get-modular-core-0.9.0.tgz"],
+    ["@get-modular/resources", "get-modular-resources-0.3.0.tgz"], ["@test/projects-history-contract", "history-sdk.tgz"],
     ["@acme/projects-contract", "acme-sdk.tgz"], ["@notes/app-contract", "notes-sdk.tgz"],
   ] as const;
   for (const [name, archive] of packages) {
@@ -69,10 +69,10 @@ test("clean installed Bob retains a revoked project read without closing its vie
     } finally { await rm(temporary, { recursive: true, force: true }); }
   }
   const head = await run("git", ["rev-parse", "HEAD"], gm);
-  assert.equal(head.code, 0); assert.equal(head.output.trim(), "81093164c9743604c1a54bf3414bdb446d23f951");
+  assert.equal(head.code, 0); assert.equal(head.output.trim(), "5303c6b73c4807de64451d2e27e0809cf8340121");
   const tree = await run("git", ["rev-parse", "HEAD:tests/qualification/consumer-fixtures/projects-history/src", "HEAD:packages/assembly"], gm);
   assert.equal(tree.code, 0);
-  assert.equal(tree.output.trim(), "843bf1abc95b910b0ae4186ab3e0aeeba2f8c1ab\n7221799d4a59accb9c3b66052063f6e75fd2139c");
+  assert.equal(tree.output.trim(), "c5f1c8f6e2eddc50ab52dd525b33b5433dce6562\naa669ce1cc5b8356ea78ca1c13f697dd15f93a08");
   const gmSources = await run("git", ["diff", "--no-index", "--quiet", join(gm, "tests/qualification/consumer-fixtures/projects-history/src"), join(app, "gm")], app);
   assert.equal(gmSources.code, 0, "staged GM source must match the pinned checkout");
   const notesSources = await run("git", ["diff", "--no-index", "--quiet", join(repository, "fixtures/notes/src"), join(app, "src")], app);
