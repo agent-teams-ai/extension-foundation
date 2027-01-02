@@ -77,6 +77,14 @@ web_modules/
 # Qualified schema-1 readers retained only for the actual catalog migration.
 !tests/fixtures/packaged-catalog/vendor/schema-1/extension-foundation-catalog-0.0.0.tgz
 !tests/fixtures/packaged-catalog/vendor/schema-1/extension-foundation-node-catalog-0.0.0.tgz
+# Canonical GET-MODULAR local-pack cohort of 2027-01-02 (get-modular 5303c6b7, live-module-updates 58e03be4);
+# digests and provenance are recorded in vendor/gm-cohort-20270102-5303c6b7/cohort.json.
+!vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-assembly-0.9.0.tgz
+!vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-conformance-0.7.0.tgz
+!vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-core-0.9.0.tgz
+!vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-effect-0.4.0.tgz
+!vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-resources-0.3.0.tgz
+!vendor/gm-cohort-20270102-5303c6b7/archives/live-module-updates-0.6.0.tgz
 
 # Yarn Integrity file
 .yarn-integrity
