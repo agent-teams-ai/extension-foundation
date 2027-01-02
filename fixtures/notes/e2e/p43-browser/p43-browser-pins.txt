@@ -1,13 +1,13 @@
-8ba55ff1541e2807794bc6fc102dfcba139700621ffec31e18ea421b07feec6a  fixtures/notes/e2e/p42-shared-runner/p42-app-bridge.mjs
+a61a057050d446d4ba1b7828df347e6f75ee73d945c0a202015f2432997045f7  fixtures/notes/e2e/p42-shared-runner/paired-app-bridge.mjs
 b991fe3916fb88df6f53a4d18c1134b8dd1984f6821bd70bf9458634a7744891  fixtures/notes/e2e/p43-browser/p43-notes-owner.ts.template
 e13af3475e943a92c8b93cddb2a029665666b20fb1b99cc547d57bd769d64272  fixtures/notes/e2e/p43-browser/notes-p42-binding.ts.template
-7dae6cc283afc594d39c318522a50ef5899b5ff7485e561dad94d51f5360a1ff  fixtures/notes/e2e/p43-browser/notes-p42-browser.ts.template
+1d9a98510aadd804605e8c5ef00ead43a4f6ea1decb14b9b720130aef0275822  fixtures/notes/e2e/p43-browser/notes-p42-browser.ts.template
 fa43e3437d6c1a6e39b208282f2cb6ff451eed56fc623119014b861a8a5cae05  fixtures/notes/e2e/p43-browser/p43-browser.mjs.template
 60d7bd0000d462e6c0726eddc98d3243468c1e344cc28778deeaafab3b2aa59f  fixtures/notes/e2e/p43-browser/p42-browser-package.json.template
 d45015dfde43b4dd861dcec2de642466752963f6a54fa398ff2ccd6b6ee512d2  fixtures/notes/e2e/p43-browser/p42-browser-pnpm-workspace.yaml
 f572ac0ca9d7d7f95dda69fdbadd148b64afea87f3468d25d9f9901e48189c07  fixtures/notes/e2e/p43-browser/p42-browser-pnpm-lock.yaml
 5808fcb76f5ed3611c93b7e826688666af377e8f5fc847f54166018f782e5d4d  fixtures/workspace/test/p43-browser/p42-workspace-binding.ts.template
-fdfcc9ce828789b0aa96ed5fd87459c534caa92005d7bfa56f9f0c69f7c3eebd  fixtures/workspace/test/p43-browser/p42-workspace-runtime.ts.template
+23fe123fe44f93463913a1d679f999d477dbd0feeccae2e18596a46a7b26bb6b  fixtures/workspace/test/p43-browser/p42-workspace-runtime.ts.template
 1e79f5071df399fe3971191c271a9dc5e86d2566205f63ec9b16c043148907bc  fixtures/workspace/test/p43-browser/paired-child-browser.ts.fixture
 395a30f0e4f31ff78ad9545397408df253baa270018218152cf16b5d4ce24a6f  fixtures/workspace/test/p43-browser/p43-supervisor-browser.mjs.template
 dc67978a8081404d3504aadea76f7793687f9bc1e952e35208c62d971d3b2164  fixtures/notes/e2e/asset-owner.ts

@@ -11,7 +11,7 @@ import { notesP42Binding, type NotesChildDriver } from './notes-p42-binding.ts'
 
 type Custody = Pick<AssetDelivery, 'acquire' | 'onRetired'>
 type AssetOwner = { forAttachment(onRetired: Custody['onRetired']): Custody }
-const BRIDGE = '8ba55ff1541e2807794bc6fc102dfcba139700621ffec31e18ea421b07feec6a'
+const BRIDGE = 'a61a057050d446d4ba1b7828df347e6f75ee73d945c0a202015f2432997045f7'
 const bad = () => new Error('p43-browser-unavailable')
 const hash = (value: Uint8Array) => createHash('sha256').update(value).digest('hex')
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object'
@@ -32,7 +32,7 @@ interface Bridge {
 /** Load the shared browser bridge from its pinned sibling bytes. */
 async function loadBridge(loaderPath: string): Promise<Bridge> {
   if (!isAbsolute(loaderPath)) throw bad()
-  const path = join(dirname(loaderPath), 'p42-app-bridge.mjs')
+  const path = join(dirname(loaderPath), 'paired-app-bridge.mjs')
   if (await realpath(path) !== path) throw bad()
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
   try {

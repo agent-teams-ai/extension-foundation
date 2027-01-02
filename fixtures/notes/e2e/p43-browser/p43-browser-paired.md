@@ -73,7 +73,7 @@ Notes and Workspace each supply one explicit binding to the shared paired runner
 their Area, Subject, display opening, assets and limits. Loader boot, the Host
 testing/Effect child driver, the private session file and the transport
 release/retire/close gate all live once in the shared browser bridge
-(`fixtures/notes/e2e/p42-shared-runner/p42-app-bridge.mjs`, pinned by both
+(`fixtures/notes/e2e/p42-shared-runner/paired-app-bridge.mjs`, pinned by both
 applications). Workspace keeps only its product policy (`application-policy.ts`,
 `application-data.ts`) and its stores (`plugin-storage.ts`); none of admission,
 opening, generation, revoke, custody or cleanup is carried a second time.
