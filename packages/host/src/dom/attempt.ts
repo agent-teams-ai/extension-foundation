@@ -4,6 +4,8 @@ import type { ViewContext } from "@extension-foundation/core/run"
 import { browserTimer } from "../client/options.ts"
 import type { ViewAttachment } from "../client/contracts.ts"
 import { componentHost } from "./components.ts"
+import { windowContent } from "./window-content.ts"
+import { windowOpener } from "./windows.ts"
 import { splitStyles } from "./styles.ts"
 import { createSimpleLook, simpleLookCss } from "./look/index.ts"
 import type { FailureReason, KitMount, MountOptions, PageReservation } from "./index.ts"
@@ -120,8 +122,11 @@ export function attemptView(options: AttemptOptions): () => void {
   } catch (error) { report(error); fail("error"); return cleanup }
   if (isClosed()) {return cleanup}
   try {
+    const windows = windowOpener({ document, owner: item.plugin, container: options.element, live,
+      ...(page.trusted === undefined ? {} : { trusted: page.trusted }),
+      draw: windowContent({ document, client, page, report }) })
     attachment = client.view(item, options.input, { root, styles: styleTarget, overlay, theme: page.theme,
-      place: () => { throw new CallError("unavailable", "never") } })
+      open: windows.open, place: () => { throw new CallError("unavailable", "never") } })
     attachment.ctx.signal.addEventListener("abort", cleanup, { once: true })
     if (!trusted()) { fail("error"); return cleanup }
   } catch (error) { report(error); fail("error"); return cleanup }

@@ -16,7 +16,11 @@ export type Signal = typeof globalThis extends { AbortSignal: { prototype: infer
 export type FromPage<Name extends string> = typeof globalThis extends Record<Name, { prototype: infer T }> ? T : unknown
 export type PageElement = FromPage<"HTMLElement">
 export type PageRoot = FromPage<"ShadowRoot"> | FromPage<"Document">
-export interface Ui { readonly theme: ThemeSource; readonly root: PageRoot; readonly styles: PageElement; readonly overlay: PageElement; place<I>(element: PageElement, place: Place<I, any>, input: I): () => void }
+export interface UiOpened { readonly close: () => void; readonly closed: Promise<void> }
+export interface UiOpen<I> { readonly as: "window" | "menu" | "panel"; readonly input: I; readonly near?: PageElement }
+export interface Ui { readonly theme: ThemeSource; readonly root: PageRoot; readonly styles: PageElement; readonly overlay: PageElement; place<I>(element: PageElement, place: Place<I, any>, input: I): () => void
+  open<I>(place: Place<I, { readonly title: string }>, options: UiOpen<I>): UiOpened
+  readonly content?: PageElement }
 export type Bare<T> = T extends AnyOp ? { readonly op: T["op"]; readonly in?: T["in"]; readonly out?: T["out"] } : never
 export interface Prepared { readonly prepared: string }
 export type Calls<C> = { prepare<O extends Bare<C>>(operation: O, input: In<O>): Prepared; readonly can: { readonly [K in Extract<C, AnyOp> as K["op"]]: true } & { readonly [K in Reads<C>]: true }; call<O extends Bare<C>>(operation: O, input: In<O>): Promise<Out<O>> }

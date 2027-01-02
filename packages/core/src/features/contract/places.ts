@@ -43,6 +43,7 @@ export const page: Kind<{ title: string; icon?: string; path?: string }> = Objec
 export const settingsSection: Kind<{ title: string }> = Object.freeze({ name: "settings-section" })
 export const widget: Kind<{ title: string }> = Object.freeze({ name: "widget" })
 export const panel: Kind<{ title: string; icon?: string }> = Object.freeze({ name: "panel" })
+export const windowKind: Kind<{ title: string }> = Object.freeze({ name: "window" })
 export type At = "before" | "after" | "around" | "instead"
 /** A point next to an element of the application, which lists the ways a plugin may stand there. */
 export interface SpotKind extends Kind<{ at: At }> { readonly spot: true }

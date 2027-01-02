@@ -14,6 +14,7 @@ const testDocument = new JSDOM("<!doctype html><html><head></head><body></body><
 const ui = {
   root: testDocument, styles: testDocument.head, overlay: testDocument.body,
   place: (): never => { throw new Error("unused") },
+  open: (): never => { throw new Error("unused") },
   theme: { read: () => ({ dark: false, direction: "ltr" as const, language: "en", reducedMotion: false }), watch: () => () => {} },
 }
 const from = { reference: "connection-source-1", plugin: "a/b", version: "1.0.0", contribution: "page" }
@@ -194,6 +195,8 @@ test("view delegates a class UI's prototype accessors and place receiver", () =>
       this.#calls.push([placed, target, input])
       return release
     }
+    open<I>(_place: Place<I, { readonly title: string }>, _options: { readonly as: "window" | "menu" | "panel"; readonly input: I }):
+    { readonly close: () => void; readonly closed: Promise<void> } { throw new Error("unused") }
   }
   const source = new ClassUi()
   const view = createViewContext({ uses: [], input: {}, ui: source, from, signal: new AbortController().signal,

@@ -42,6 +42,8 @@ export interface PageSetup {
   readonly allowStyles?: (item: ViewItem) => readonly ("shared" | "own")[]
   readonly sheet?: string
   readonly timer?: ClientTimer
+  /** Delivery policy of page actions; a browser delivers trusted events, tests may supply their own. */
+  readonly trusted?: (event: Event) => boolean
   readonly reportError: (error: unknown) => void
   readonly fixture?: FixturePage
   /** Resolves only page-owner-approved media for this attachment; no implicit network access. */

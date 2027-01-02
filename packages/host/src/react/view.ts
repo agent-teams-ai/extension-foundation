@@ -12,15 +12,22 @@ import { useHost, useNestedPlace, ViewOwner } from "./context.ts"
 import { builtInView, type ViewProps } from "./loader.ts"
 import { createDrawnComponents, DrawnPortals } from "./drawn-components.ts"
 import { nativeField } from "./native-field.ts"
+import { windowOpener, type WindowFace } from "../dom/windows.ts"
+import { useWindows } from "./windows.ts"
 
 interface ItemProps { readonly item: ViewItem; readonly input: Json }
-function Ready(props: { readonly loaded: ElementType<ViewProps>; readonly attachment: ViewAttachment; readonly ready: () => void }): ReactNode {
+function Ready(props: { readonly loaded: ElementType<ViewProps>; readonly attachment: ViewAttachment; readonly ready: () => void
+  readonly container: { readonly current: HTMLSpanElement | null } }): ReactNode {
   useEffect(props.ready, [props.ready])
-  return createElement(props.loaded, { ctx: props.attachment.ctx })
+  return createElement("span", { ref: props.container, style: { display: "contents" } },
+    createElement(props.loaded, { ctx: props.attachment.ctx }))
 }
 function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly attempt: number }): ReactNode {
   const host = useHost()
   const nestedPlace = useNestedPlace()
+  const windows = useWindows()
+  const container = useRef<HTMLSpanElement>(null)
+  const live = useRef(false)
   const identity = attachmentKey(props.item, props.input)
   const [attachment, setAttachment] = useState<ViewAttachment>()
   const [timedOut, timeout] = useState(false)
@@ -34,8 +41,13 @@ function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly a
     return component as ElementType
   }, [host.components, host.special, nestedPlace])
   useEffect(() => {
+    live.current = true
     const owned = host.client.view(props.item, props.input, {
       root: document, styles: document.head, overlay: document.body, place: unavailablePlace, theme: host.theme,
+      open: (place, face) => windowOpener({ document, owner: props.item.plugin, container: container.current ?? undefined,
+        live: () => live.current,
+        draw: (_placeId, input, body) => { const key = windows.add({ place, input, body }); return () => { windows.remove(key) } },
+      }).open(place, face as WindowFace),
     })
     setAttachment(owned)
     let active = true
@@ -52,6 +64,7 @@ function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly a
     saveTimer(() => stop)
     return () => {
       active = false
+      live.current = false
       try { stop() } catch (error) {
         try { owned.close() } catch (closeError) {
           throw new AggregateError([error, closeError], "view timer cancellation and attachment close failed", { cause: closeError })
@@ -67,7 +80,7 @@ function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly a
   if (timedOut) {throw new ViewFailure("timeout")}
   return attachment === undefined ? null : createElement(ViewOwner.Provider, { value: props.item.plugin },
     createElement(ComponentsProvider, { resolve }, createElement(Suspense, { fallback: null },
-      createElement(Ready, { loaded, attachment, ready }))))
+      createElement(Ready, { loaded, attachment, ready, container }))))
 }
 /** W1 owns each attachment; React owns only its host element and the mount handle. */
 function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme" | "createField"> }): ReactNode {

@@ -12,6 +12,7 @@ const testDocument = new JSDOM("<!doctype html><html><head></head><body></body><
 const ui = {
   root: testDocument, styles: testDocument.head, overlay: testDocument.body,
   place: (): never => { throw new Error("unused") },
+  open: (): never => { throw new Error("unused") },
   theme: { read: () => ({ dark: false, direction: "ltr" as const, language: "en", reducedMotion: false }), watch: () => () => {} },
 }
 const item: ViewItem = {
