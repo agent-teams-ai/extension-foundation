@@ -20,6 +20,7 @@ scope. Historical evidence and stronger product/public gates remain intact.
 - [Universal module and extension system](universal-module-extension-system/README.md)
 - [Package policy coordination primitives](package-policy-coordination-primitives.md)
 - [Module System V1 productization gate](module-system-v1-productization/README.md)
+- [Host and Kit release eligibility (E5)](host-and-kit-release-eligibility.md)
 
 Qualification records are evidence, not dependency declarations or architecture
 decisions. Mergeable state must remain on exact published registry versions.

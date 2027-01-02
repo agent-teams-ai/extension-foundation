@@ -5,7 +5,7 @@ import { Type } from "typebox"
 import { Value } from "typebox/value"
 import type { ApplicationCollection } from "./features/actions/collection.ts"
 
-type Finding<O> = Out<O> extends readonly CollectionEntry<infer T>[] ? T : never
+export type CollectionFinding<O> = Out<O> extends readonly CollectionEntry<infer T>[] ? T : never
 const declaration = Symbol("application-collection")
 const freezeTree = (value: unknown): void => {
   if (typeof value !== "object" || value === null || Object.isFrozen(value)) {return}
@@ -19,7 +19,7 @@ export const isApplicationCollection = (value: unknown): boolean =>
 /** One application-owned reviewer and its immutable collection declaration. */
 export function applicationCollection<O extends DefinedCollection>(definition: O, options: {
   readonly area: string
-  readonly builtIn: { readonly id: string; readonly run: (input: In<O>, signal: AbortSignal) => Promise<Finding<O> | null> }
+  readonly builtIn: { readonly id: string; readonly run: (input: In<O>, signal: AbortSignal) => Promise<CollectionFinding<O> | null> }
   readonly order: readonly string[]
 }): ApplicationCollection {
   const shape = collectionShape(definition)

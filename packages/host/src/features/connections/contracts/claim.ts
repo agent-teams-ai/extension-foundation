@@ -6,7 +6,7 @@ export interface AssetRequest {
   readonly view: number; readonly part: "web" | "style"
 }
 
-interface ClaimWriter {
+export interface ClaimWriter {
   readonly sendFrame: (text: string) => Promise<void>
   readonly onRetired: (listener: () => void) => () => void
 }

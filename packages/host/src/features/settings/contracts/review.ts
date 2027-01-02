@@ -4,7 +4,7 @@ export type SettingsOrigins = { readonly [secret: string]: readonly string[] }
 export type SettingsOwner = "person" | "everyone"
 export type SettingsRevision = number | "absent"
 
-interface InstallationReview {
+export interface InstallationReview {
   readonly installationId: string
   readonly installationRevision: number
   readonly revision: SettingsRevision

@@ -22,7 +22,7 @@ test("trusted managed use checks exact owner bytes and the selected descriptor b
   await writeFile(join(root, "package.json"), JSON.stringify(project))
   const before = await readFile(join(root, "package.json"), "utf8")
   await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/owner", version: "1.0.0", type: "module", exports: { types: "./index.d.ts", import: "./index.js" },
-    dependencies: { "@extension-foundation/core": "0.2.0", typebox: "1.4.12" } }))
+    dependencies: { "@extension-foundation/core": "0.3.0", typebox: "1.4.12" } }))
   const source = `import {defineOperation} from "@extension-foundation/core"; import {Type} from "typebox";\n` +
     `const input=Type.Object({id:Type.String()}); export const right=defineOperation("app/core/right",{input,output:Type.String(),object:"none"});\n` +
     `export const wrong=defineOperation("app/core/wrong",{input,output:Type.String(),object:"none"});\n`
@@ -63,7 +63,7 @@ test("trusted managed use checks exact owner bytes and the selected descriptor b
   const contract = `sha256:${Buffer.from(digestBytes).toString("hex")}`
   const archive = async (member: string): Promise<string> => {
     const ref = { id, kind: "operation" as const, package: "@test/owner", version: "1.0.0", entry: "@test/owner", path: [member], digest, closure }
-    const manifest = { format: 1 as const, id: "alice/sample", version: "1.0.0", title: "Sample", builtWith: "0.2.0", contributes: [],
+    const manifest = { format: 1 as const, id: "alice/sample", version: "1.0.0", title: "Sample", builtWith: "0.3.0", contributes: [],
       needs: [{ id, contract }], requires: [], settings: [], environment: [], files: [], state: [],
       opens: { places: [], items: [], events: [], operations: [{ id: "alice/sample/call", exportName: "call", input: { type: "object" },
         output: { type: "object" }, allow: ["check" as const], uses: [{ id }], contractReferences: { format: 1 as const, entries: [ref] } }] } }

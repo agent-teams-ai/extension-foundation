@@ -184,7 +184,7 @@ Refusal codes: <added, removed or renamed codes, or "unchanged">.
 | Intended version bumps | `.changeset/*.md`, Changesets `3.2.0` |
 | Versions, changelogs, released API baselines | `pnpm release:version` only |
 | API compatibility | Foundation `package.public-api-compatibility`, [config](../../architecture/foundation/public-api-compatibility.yaml), baselines in `architecture/public-api/` |
-| Baseline and changelog edits outside a release | Refused by [release-owned-files.ts](../../architecture/checks/release-owned-files.ts) in pull-request CI |
+| Baseline and changelog edits outside a release | Refused by [release-owned-files.ts](../../architecture/checks/release-owned-files.ts) in pull-request CI; the first baseline of a package is admitted once, because it records the API the published version already ships |
 | Package identity (`0.x`, license, repository, engines, publishConfig) | [Topology check](../../architecture/checks/package-topology.mjs) |
 | Packed archives and `release.json` | Job `pack` of Package conformance, [pack.ts](../../architecture/tooling/npm-release/pack.ts); the tests install these bytes |
 | Rebuild comparison and release decision | [prepare.ts](../../architecture/tooling/npm-release/prepare.ts) and [record.ts](../../architecture/tooling/npm-release/record.ts) |

@@ -3,7 +3,7 @@
   "id": "acme/projects",
   "version": "1.0.0",
   "title": "Projects",
-  "builtWith": "0.2.0",
+  "builtWith": "0.3.0",
   "contributes": [
     {
       "id": "acme/projects/main",

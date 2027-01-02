@@ -1,4 +1,4 @@
-// An ordinary application that installed the five packages from npm by name.
+// An ordinary application that installed the released packages from npm by name.
 // verify-registry.ts copies this file into a clean project outside the
 // repository, type-checks it in NodeNext and Bundler modes and runs it.
 import assert from "node:assert/strict";

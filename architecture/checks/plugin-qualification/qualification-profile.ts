@@ -74,6 +74,10 @@ export const qualificationSourceInputs: SourceInputSelection = {
     "packages/node-catalog/LICENSE", "packages/node-catalog/CHANGELOG.md",
     "packages/artifact-planner/package.json", "packages/artifact-planner/tsconfig.json", "packages/artifact-planner/README.md",
     "packages/artifact-planner/LICENSE", "packages/artifact-planner/CHANGELOG.md",
+    "packages/host/package.json", "packages/host/tsconfig.json", "packages/host/README.md",
+    "packages/host/LICENSE", "packages/host/CHANGELOG.md",
+    "packages/kit/package.json", "packages/kit/tsconfig.json", "packages/kit/README.md",
+    "packages/kit/LICENSE", "packages/kit/CHANGELOG.md",
     "fixtures/pubgrub-wasm-spike/package.json", "fixtures/pubgrub-wasm-spike/tsconfig.json"],
 };
 

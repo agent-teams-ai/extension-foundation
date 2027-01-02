@@ -1,9 +1,14 @@
 import { Data } from "effect"
+import type { YieldableError } from "effect/Cause"
 
-export class StorageFailed extends Data.TaggedError("StorageFailed")<{ readonly cause: unknown }> {}
-export class RevisionChanged extends Data.TaggedError("RevisionChanged")<{ readonly target: string }> {}
-export class NotFound extends Data.TaggedError("NotFound")<{ readonly target: string }> {}
-export class InvalidValue extends Data.TaggedError("InvalidValue")<{ readonly target: string; readonly problems: readonly string[] }> {}
+export interface StorageFailed extends YieldableError { readonly _tag: "StorageFailed"; readonly cause: unknown }
+export const StorageFailed = Data.TaggedError("StorageFailed") as unknown as new (args: { readonly cause: unknown }) => StorageFailed
+export interface RevisionChanged extends YieldableError { readonly _tag: "RevisionChanged"; readonly target: string }
+export const RevisionChanged = Data.TaggedError("RevisionChanged") as unknown as new (args: { readonly target: string }) => RevisionChanged
+export interface NotFound extends YieldableError { readonly _tag: "NotFound"; readonly target: string }
+export const NotFound = Data.TaggedError("NotFound") as unknown as new (args: { readonly target: string }) => NotFound
+export interface InvalidValue extends YieldableError { readonly _tag: "InvalidValue"; readonly target: string; readonly problems: readonly string[] }
+export const InvalidValue = Data.TaggedError("InvalidValue") as unknown as new (args: { readonly target: string; readonly problems: readonly string[] }) => InvalidValue
 export class SelectionBlocked extends Data.TaggedError("SelectionBlocked")<{
   readonly reason: "pending" | "capacity"; readonly operations: readonly string[]
 }> {}
