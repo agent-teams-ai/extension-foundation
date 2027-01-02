@@ -62,7 +62,7 @@ export TMPDIR="$parent/tmp" PNPM_CONFIG_STORE_DIR="$parent/store" npm_config_cac
 printf '%s\n' 'import { compileP42Bundles } from "./e2e/p42-runner.ts"' \
   'import { writeFile } from "node:fs/promises"' \
   'const bundles = await compileP42Bundles(process.cwd())' \
-  'if (bundles.scriptSha256 !== "cd16084367c81dbd27a1f3ad418872defc2cbe7cd67eb34f8ea7714dac615529" || bundles.frameScriptSha256 !== "d9e41f52b43c69167da81a48432f94abbb2b0e0fa495a9ff13aa1d17d0af68f0") throw new Error("p43-bundle-pin-mismatch")' \
+  'if (bundles.scriptSha256 !== "5b3fef2bcaabe451849d439a64cc58137ed628bc8db082a3f47fec19f549db7d" || bundles.frameScriptSha256 !== "a1728dba66329c452f923aa6dad07b8ff4d38ba302a0494ff46731403f8ac35f") throw new Error("p43-bundle-pin-mismatch")' \
   'await writeFile("bundles/script.js", bundles.script, { mode: 0o600 })' \
   'await writeFile("bundles/frame.js", bundles.frameScript, { mode: 0o600 })' > "$dev/build-bundles.mjs"
 (cd "$dev" && node build-bundles.mjs)
@@ -77,8 +77,8 @@ export P43_WORKSPACE_SCRIPT="$repo/tests/qualification/artifact/workspace-paired
 export P43_WORKSPACE_SCRIPT_SHA256=88bdb65f364ad05c29b950cf093bb9adda76cebca1f8705626de9d699dbcbd86
 export P43_P42_RUNNER="$dev/e2e/p42-runner.ts" P43_P42_LOADER="$dev/shared/p42-verified-loader.mjs"
 export P43_P42_BUNDLE_DIR="$dev/bundles" P43_P42_OBSERVER="$dev/e2e/p43-browser.mjs" P43_P42_DEV_ROOT="$dev"
-export P43_P42_SCRIPT_SHA256=cd16084367c81dbd27a1f3ad418872defc2cbe7cd67eb34f8ea7714dac615529
-export P43_P42_FRAME_SHA256=d9e41f52b43c69167da81a48432f94abbb2b0e0fa495a9ff13aa1d17d0af68f0
+export P43_P42_SCRIPT_SHA256=5b3fef2bcaabe451849d439a64cc58137ed628bc8db082a3f47fec19f549db7d
+export P43_P42_FRAME_SHA256=a1728dba66329c452f923aa6dad07b8ff4d38ba302a0494ff46731403f8ac35f
 export P43_P42_CAROL="$parent/input/carol.plugin.tgz"
 export EF_C33_INPUT="$parent/input" EF_PROJECT_POSTGRES_BIN EF_WORKSPACE_JOIN_APP="$parent/workspace-app"
 node "$parent/p43-supervisor-browser.mjs"

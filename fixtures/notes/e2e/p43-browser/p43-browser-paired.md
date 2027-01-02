@@ -54,7 +54,11 @@ The script:
    in `dev-runner/shared/`, and copies the pinned observer and the three desktop
    bundle sources;
 4. installs the pinned runner dependencies and compiles the two pinned bundles
-   (`script.js` `cd1608…`, `frame.js` `d9e41f…`);
+   (`script.js` `5b3fef2bcaabe451849d439a64cc58137ed628bc8db082a3f47fec19f549db7d`,
+   `frame.js` `a1728dba66329c452f923aa6dad07b8ff4d38ba302a0494ff46731403f8ac35f`).
+   esbuild embeds module path comments, so bundle bytes depend on the install
+   layout: these pins are the self-contained fresh-install build, not the earlier
+   symlinked-layout bytes (`cd160843…`/`d9e41f52…`) of the previous Firefox run;
 5. materializes the browser bindings into both prepared applications and checks
    the resulting application/supervisor hashes;
 6. starts the supervisor, which creates a new `pair-runs/ef-p43-two-process-*`

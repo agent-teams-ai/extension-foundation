@@ -66,8 +66,8 @@ export async function prepareNotesP42(): Promise<VerifiedFixture> {
   const loaderPath = process.env['P43_P42_LOADER'], runner = process.env['P43_P42_RUNNER'], bundles = process.env['P43_P42_BUNDLE_DIR']
   const scriptHash = process.env['P43_P42_SCRIPT_SHA256'], frameHash = process.env['P43_P42_FRAME_SHA256']
   if (loaderPath === undefined || runner === undefined || bundles === undefined ||
-      scriptHash !== 'cd16084367c81dbd27a1f3ad418872defc2cbe7cd67eb34f8ea7714dac615529' ||
-      frameHash !== 'd9e41f52b43c69167da81a48432f94abbb2b0e0fa495a9ff13aa1d17d0af68f0') throw bad()
+      scriptHash !== '5b3fef2bcaabe451849d439a64cc58137ed628bc8db082a3f47fec19f549db7d' ||
+      frameHash !== 'a1728dba66329c452f923aa6dad07b8ff4d38ba302a0494ff46731403f8ac35f') throw bad()
   const bridge = await loadBridge(loaderPath)
   const loader = await bridge.bootP42Loader('p43-browser', loaderPath)
   const loaded = await loader.load({ runner, bundles, scriptHash, frameHash })
