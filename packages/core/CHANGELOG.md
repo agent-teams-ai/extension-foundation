@@ -10,6 +10,12 @@
 - Add page, settings-section, widget and panel kinds, and a browser-safe view
   context with stable read-only state, canonical prepared calls and scoped close.
 
+## 0.4.0
+
+### Minor Changes
+
+- 5b45430: Export `contractMiss`, `unmetNeeds` and `UnmetNeed` from the manifest feature so the Host features share one declared-need contract rule instead of importing another feature's contracts.
+
 ## 0.3.0
 
 ### Minor Changes
