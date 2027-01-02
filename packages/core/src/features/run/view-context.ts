@@ -130,6 +130,14 @@ export function createViewContext(options: ViewContextOptions): { readonly ctx: 
       get styles() { return options.ui.styles },
       get overlay() { return options.ui.overlay },
       place: <I>(element: PageElement, place: Place<I, unknown>, input: I) => options.ui.place(element, place, input),
+      open: <I>(place: Place<I, { readonly title: string }>, opened: { readonly as: "window" | "menu" | "panel"; readonly input: I; readonly near?: PageElement }) => {
+        if (closed) throw unavailable()
+        const handle = options.ui.open(place, opened)
+        const stop = (): void => handle.close()
+        cleanups.add(stop)
+        void handle.closed.then(() => cleanups.delete(stop), () => cleanups.delete(stop))
+        return handle
+      },
       theme: {
       read: () => { if (closed) throw unavailable(); return options.ui.theme.read() },
       watch: (listener: () => void) => {
