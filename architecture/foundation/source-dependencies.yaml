@@ -1090,7 +1090,6 @@ boundaries:
         - node:process
         - node:stream
         - node:module
-        - node:stream
       runtimeReferences: []
   - id: repository.composed-review-consumer
     dependencyMode: development

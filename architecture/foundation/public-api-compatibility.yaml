@@ -19,6 +19,8 @@ packages:
     tsconfigPath: packages/core/tsconfig.json
     releasedBaselinePath: architecture/public-api/core.json
     approvedBreakingChanges:
+      - fingerprint: "sha256:a07f6a5ef21793d213236442128fb065743d35529249c49b0fe1bc9a913167b6"
+        decisionId: ADR-0033
       - fingerprint: "sha256:4d780d92afd92dc2b65d3dcab6d7a1aacc824e4ec69060df69bd08acffa2cf6d"
         decisionId: ADR-0022
   - packageName: "@extension-foundation/node-artifact"
