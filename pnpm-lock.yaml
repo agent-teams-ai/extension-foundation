@@ -103,8 +103,8 @@ catalogs:
       specifier: 1.33.0
       version: 1.33.0
     live-module-updates:
-      specifier: 0.6.0
-      version: 0.6.0
+      specifier: 0.6.1
+      version: 0.6.1
     markdownlint-cli2:
       specifier: 0.23.2
       version: 0.23.2
@@ -513,7 +513,7 @@ importers:
         version: 4.2.2
       live-module-updates:
         specifier: 'catalog:'
-        version: 0.6.0(@get-modular/resources@0.3.2)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9))
+        version: 0.6.1(@get-modular/resources@0.3.2)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9))
       semver:
         specifier: 'catalog:'
         version: 7.8.5
@@ -2925,8 +2925,8 @@ packages:
   linkify-it@5.0.2:
     resolution: {integrity: sha512-ONTm2jCMAVZjgQa/Fy1kScXsuOoF5NPTsoFBdE1KVIZ2vAh/r9+Bqo+0jINCBYnavTPQZz38QzFTme79ENoN3Q==}
 
-  live-module-updates@0.6.0:
-    resolution: {integrity: sha512-8QmFeimPNSEwrHrfwMbZJfdOEyNUyMfxQUvkFT4D7Ufz/SPmK+XSKUgAuWMUK9lvMuxoqDAbvAPt7qng+SyBQQ==}
+  live-module-updates@0.6.1:
+    resolution: {integrity: sha512-oyWWZCsMiVrbvs19wYKZY8p6VHDYE8zMwCpdNPu9BsijW3INNDZQHzR+qQYiHG7xtLzZye9OmnebHzy5d11Bvw==}
     engines: {node: '>=24.22.3 <25 || >=26.12.1 <27'}
     peerDependencies:
       '@get-modular/resources': ^0.2.2 || ^0.3.0
@@ -5384,7 +5384,7 @@ snapshots:
     dependencies:
       uc.micro: 2.1.0
 
-  live-module-updates@0.6.0(@get-modular/resources@0.3.2)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)):
+  live-module-updates@0.6.1(@get-modular/resources@0.3.2)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)):
     optionalDependencies:
       '@get-modular/resources': 0.3.2
       '@mikro-orm/core': 7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)
