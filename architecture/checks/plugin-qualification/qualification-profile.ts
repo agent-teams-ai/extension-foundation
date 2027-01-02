@@ -121,4 +121,18 @@ export const qualificationPackages = [
       files: ["fixtures/pubgrub-wasm-spike/package.json", "fixtures/pubgrub-wasm-spike/tsconfig.json",
         "pnpm-lock.yaml", "pnpm-workspace.yaml"] },
   },
+  {
+    packageId: "extension.host", packageRoot: "packages/host", consumerId: "qualification.installed-plugin-host",
+    implementationId: "extension.host.installations", conformanceVersion: "0.1.0",
+    stepName: "Host conformance proof",
+    conformanceInputs: { roots: ["packages/host/test", "fixtures/notes", "fixtures/plugins"],
+      files: ["packages/host/package.json", "packages/host/tsconfig.json", "pnpm-lock.yaml"] },
+  },
+  {
+    packageId: "extension.kit", packageRoot: "packages/kit", consumerId: "qualification.author-kit-packing",
+    implementationId: "extension.kit.packing", conformanceVersion: "0.1.0",
+    stepName: "Kit conformance proof",
+    conformanceInputs: { roots: ["packages/kit/test", "packages/kit/templates"],
+      files: ["packages/kit/package.json", "packages/kit/tsconfig.json", "pnpm-lock.yaml"] },
+  },
 ] as const;

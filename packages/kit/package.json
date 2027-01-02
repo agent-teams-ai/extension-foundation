@@ -1,8 +1,7 @@
 {
   "name": "@extension-foundation/kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Author kit of plugins: packing a plugin package and generating its contract package.",
-  "private": true,
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

@@ -46,7 +46,7 @@
     },
     "extension.host": {
       "policy": "platform",
-      "released": false,
+      "released": true,
       "features": [
         "installations",
         "plugin-instance",
@@ -233,7 +233,7 @@
     },
     "extension.kit": {
       "policy": "platform",
-      "released": false,
+      "released": true,
       "features": [
         "authoring",
         "packing",

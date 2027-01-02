@@ -8,7 +8,9 @@
       "@extension-foundation/node-artifact",
       "@extension-foundation/catalog",
       "@extension-foundation/node-catalog",
-      "@extension-foundation/artifact-planner"
+      "@extension-foundation/artifact-planner",
+      "@extension-foundation/host",
+      "@extension-foundation/kit"
     ]
   ],
   "linked": [],

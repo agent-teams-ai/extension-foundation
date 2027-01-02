@@ -11,6 +11,8 @@
 | `@extension-foundation/catalog` | `catalog-resolution` | [Portable routing, snapshot facts and release selection](catalog/README.md) |
 | `@extension-foundation/node-catalog` | `verified-catalog` | [Strict connected and offline TUF verification](node-catalog/README.md) |
 | `@extension-foundation/artifact-planner` | `artifact-planning` | [Explicit WASM asset and bounded artifact planning](artifact-planner/README.md) |
+| `@extension-foundation/host` | `installations` | [Shared plugin Host](host/README.md) |
+| `@extension-foundation/kit` | `packing` | [Author kit and commands](kit/README.md) |
 
 [ADR-0016](../docs/decisions/0016-provisional-contribution-and-verified-artifact-packages.md)
 owns the original core and node-artifact pair.
@@ -18,10 +20,14 @@ owns the original core and node-artifact pair.
 adds only the two catalog packages and artifact planner. All five are `0.x`
 ordinary libraries with reviewed official Foundation scaffold plans, selected for
 npm publication under [ADR-0020](../docs/decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md).
-At release preparation on 2026-12-15, the first bootstrap and registry
-verification were pending.
+The shared Host ([ADR-0024](../docs/decisions/0024-shared-plugin-host-and-six-actions.md))
+and the author Kit ([ADR-0030](../docs/decisions/0030-author-kit-package.md)) join
+them in the intermediate `0.3.0` release under
+[ADR-0033](../docs/decisions/0033-intermediate-public-release-of-host-and-kit.md).
 Install, update, migration and the verified compatible set are in the
-[package releases guide](../docs/architecture/package-releases.md).
+[package releases guide](../docs/architecture/package-releases.md), and
+[the consumer project guide](../docs/architecture/consumer-project.md) shows one
+clean project that installs and uses the released packages.
 The planner retains its ordinary plan plus the exact accepted build and WASM
 asset delta; it does not introduce a new generic scaffold recipe.
 
@@ -56,7 +62,7 @@ service rollout are not implied.
 | Public entry points | The package root | The package root, type exports only: storage, plugin files, capabilities and the calling subject |
 | Verified | Strict type checks of the author types with intended type errors, a program without DOM types, unit tests of descriptions, manifest schema and canonical JSON | Build, type checks, and that the root types reach no `effect` import |
 | Not verified | An independent consumer that calls these two features from the packed archive (it installs and its root declarations compile there); a runtime that loads a plugin | Any behavior: the package holds ports only; installation of a packed archive |
-| Status | Not released in this state | Not published |
+| Status | Published on npm | Published from `0.3.0` |
 
 Verified locally with Node 26.15.1 and TypeScript 7.0.2 through `pnpm check`.
 

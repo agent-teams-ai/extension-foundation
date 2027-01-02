@@ -1,7 +1,8 @@
 # @extension-foundation/kit
 
 The author kit of [ADR-0024](../../docs/decisions/0024-shared-plugin-host-and-six-actions.md), admitted by
-[ADR-0030](../../docs/decisions/0030-author-kit-package.md). Not published.
+[ADR-0030](../../docs/decisions/0030-author-kit-package.md) and published as an intermediate `0.x` library
+under [ADR-0033](../../docs/decisions/0033-intermediate-public-release-of-host-and-kit.md).
 
 `packArchive` writes a plugin as an npm tarball whose `plugin.json` is the canonical JSON of its manifest.
 `generateContract` writes the contract package `<plugin name>-contract` of a manifest: `index.js`, `index.d.ts`,
