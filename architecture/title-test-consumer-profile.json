@@ -34,10 +34,10 @@
   "layout": "flat-TEST-composition-and-test-mapping-no-production-exemption",
   "runtimeQualification": "separate-native-artifact-packed-campaign",
   "cohort": {
-    "@get-modular/core": "0.9.0",
-    "@get-modular/assembly": "0.9.0",
-    "@get-modular/conformance": "0.7.0",
-    "@get-modular/resources": "0.3.0"
+    "@get-modular/core": "0.10.1",
+    "@get-modular/assembly": "0.10.1",
+    "@get-modular/conformance": "0.7.2",
+    "@get-modular/resources": "0.3.2"
   },
   "enforcement": "qualification:title-cms:check",
   "enforcementConfiguration": {

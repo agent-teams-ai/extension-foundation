@@ -22,12 +22,12 @@ catalogMode: strict
 
 catalog:
   "@changesets/cli": 3.2.0
-  "@get-modular/core": 0.9.0
-  "@get-modular/assembly": 0.9.0
-  "@get-modular/effect": 0.4.0
-  "@get-modular/conformance": 0.7.0
-  "@get-modular/resources": 0.3.0
-  "@get-modular/observation": 0.3.0
+  "@get-modular/core": 0.10.1
+  "@get-modular/assembly": 0.10.1
+  "@get-modular/effect": 0.4.2
+  "@get-modular/conformance": 0.7.2
+  "@get-modular/resources": 0.3.2
+  "@get-modular/observation": 0.3.1
   effect: 4.2.2
   live-module-updates: 0.6.0
   "@dagrejs/graphlib": 4.0.5
@@ -70,12 +70,6 @@ catalog:
   tar: 8.2.1
 
 overrides:
-  "@get-modular/core": "file:vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-core-0.9.0.tgz"
-  "@get-modular/assembly": "file:vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-assembly-0.9.0.tgz"
-  "@get-modular/effect": "file:vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-effect-0.4.0.tgz"
-  "@get-modular/conformance": "file:vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-conformance-0.7.0.tgz"
-  "@get-modular/resources": "file:vendor/gm-cohort-20270102-5303c6b7/archives/get-modular-resources-0.3.0.tgz"
-  live-module-updates: "file:vendor/gm-cohort-20270102-5303c6b7/archives/live-module-updates-0.6.0.tgz"
   "@microsoft/api-extractor@7.58.12>minimatch": "11.0.10"
   "micromark-extension-math@3.1.0>katex": "0.18.4"
   "markdownlint-cli2@0.23.2>markdown-it": "14.3.3"
