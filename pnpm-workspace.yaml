@@ -29,7 +29,7 @@ catalog:
   "@get-modular/resources": 0.3.2
   "@get-modular/observation": 0.3.2
   effect: 4.2.2
-  live-module-updates: 0.6.0
+  live-module-updates: 0.6.1
   "@dagrejs/graphlib": 4.0.5
   "@deepseek-ai/cordis": 4.0.1
   "@extism/extism": 2.0.0-rc13

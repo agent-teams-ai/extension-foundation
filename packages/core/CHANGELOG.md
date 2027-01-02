@@ -10,6 +10,10 @@
 - Add page, settings-section, widget and panel kinds, and a browser-safe view
   context with stable read-only state, canonical prepared calls and scoped close.
 
+## 0.3.2
+
+No changes in this release.
+
 ## 0.3.1
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @extension-foundation/host
 
+## 0.3.2
+
+### Patch Changes
+
+- Adopt the published `live-module-updates` 0.6.1: it rejects durable update admission during shutdown.
+- @extension-foundation/core@0.3.2
+
 ## 0.3.1
 
 ### Patch Changes

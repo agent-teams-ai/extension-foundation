@@ -1,6 +1,6 @@
 {
   "name": "@extension-foundation/catalog",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Portable extension catalog authority routing, closed candidate windows, rollback checks and exact release matching.",
   "license": "Apache-2.0",
   "repository": {

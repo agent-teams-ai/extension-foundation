@@ -1,5 +1,11 @@
 # @extension-foundation/node-catalog
 
+## 0.3.2
+
+### Patch Changes
+
+- @extension-foundation/catalog@0.3.2
+
 ## 0.3.1
 
 ### Patch Changes
