@@ -40,3 +40,25 @@ The Host keeps at most 256 ephemeral review records (`review-capacity`), each va
 One retained Node 26.12.1 run on Hetzner (`workers-fsn1-01`, i5-13500 20 threads, 62 GiB RAM) passed with the Host `d44a0815…` 0.2.0 archive (2,320 installed files equal to it) and Core `a99fbe08…`: 1,000 installed and `running`, 200 connected place items, 50 scheduled, 50 active calls, first place message 29,401 B, place ready list median 0.28 ms (worst 0.32), call median 3.0 ms, `disable` median 794 ms (worst 873), `enable` median 701 ms (worst 1,111), added RSS ≈ 3.4 GiB. Host log SHA-256 `218cd1dde1b1a20bec49b94aae2b9ceee168c592fefca5a6b5f4a1b9d05a060a`, merged manifest SHA-256 `51ce205cfe7e0e5e0c54d40ca98aea899d9d9c304fe0d989fc2ac2679d6a1fb0`. This measurement is on the d44 Host build; the post-#180 candidate archive was not remeasured.
 
 The templates changed with this recipe (the `author.mjs` and `host.test.mjs` pins in `run-200.sh` were updated). The earlier 200 result remains attached to the earlier template bytes and is not re-claimed for the new ones.
+
+## Remaining scale profiles (start with no plugin invoked, fan-out update)
+
+`profiles.test.mjs` measures the two other rows of the scale budget on their own run, so the 1,000-install result stays separate: it opens an empty application as the baseline, installs the same 1,000-package catalogue with the same 305 s pacing, closes and starts again to time the catalogue start and added memory with no plugin invoked, then installs one target plugin plus 100 dependant plugins that contribute `check` to its operation and measures one update of the target that fans out to all 100.
+
+`author-fanout.mjs` builds those inputs: a shared contract package (`@scale/fanout-contract` written into the author installation's `node_modules`), the target `scale/fanout-target` 1.0.0 and 2.0.0 whose operation `scale/fanout-target/ping` allows `handle` and `check`, and 100 dependants `scale/fanout-d000…d099` that import the contract and declare `fanPing.check('rule', …)`. It is run with `EF_FANOUT_AUTHOR`, `EF_FANOUT_OUTPUT` and `EF_FANOUT_DEPENDANTS=100`.
+
+The failed-plugin row is **not** reachable through an archive: the Kit packer refuses a plugin module that throws when imported (`the process ended with 1`, `make importing plugin.ts, contract.ts and state.ts work without doing anything`), and the Host's other start failure paths were not exercised by an accepted package. `profiles.test.mjs` records that profile as `pending` and accepts an optional `EF_BROKEN_ARCHIVE` for a later fixture.
+
+One retained Node 26.12.1 run passed 1/1 on the published 0.3.0 Host and Core (`a9b6ca3d…`/`3e29fae4…`, Notes app lock `a8b4728f…`, 1,000-package manifest `220860e3…`, fanout manifest `730a193e…`), log `ce6a47a0…`:
+
+| Measure | Observed | Budget |
+| --- | ---: | ---: |
+| empty-app open / list baseline | 98.0 ms / 0.6 ms | — |
+| re-open with the 1,000 installed (no plugin invoked) | 1,504.3 ms open, +271.8 ms list | — |
+| added start time | 1,406.3 ms | 2 s ✔ |
+| added memory after that start | 2,998,140 KiB ≈ 2.86 GiB | 150 MB (no plugin running) — the 1,000 plugins were running |
+| preview of the target update | 630.3 ms | 1 s ✔ |
+| update of the target, 100 dependants re-admitted | 2,829.3 ms | 1 s — over budget with 100 dependants |
+| dependants running after the update | 100/100 (`checks` 0 → 2) | — |
+| `relations().impact('scale/fanout-target')` | 0 items (check dependants are not reported as "who stops") | — |
+| one failed plugin | pending (no accepted archive) | other 999 work |
