@@ -115,7 +115,7 @@ export async function projectsWithOwner(folder: string, manifest: Manifest): Pro
   await mkdir(owner, { recursive: true })
   await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/chain-owner", version: "1.0.0", type: "module",
     exports: { types: "./dist/index.d.ts", import: "./dist/index.js" },
-    dependencies: { "@extension-foundation/core": "0.2.0", typebox: "1.4.12" } }))
+    dependencies: { "@extension-foundation/core": "0.3.0", typebox: "1.4.12" } }))
   const source = await readFile(fileURLToPath(new URL("../../../../core/test/features/contract/chain/app.ts", import.meta.url)), "utf8")
   await writeFile(join(owner, "index.ts"), source.replace("../../../../src/features/contract/index.ts", "@extension-foundation/core"))
   await run([join(folder, "node_modules/typescript/bin/tsc"), "--ignoreConfig", "--module", "nodenext",

@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { env, execPath, versions } from "node:process";
 import { fileURLToPath } from "node:url";
+import { releasedPackages } from "../../checks/plugin-qualification/qualification-profile.ts";
 
 interface ReleasePackage { readonly name: string; readonly version: string; readonly integrity: string }
 
@@ -23,7 +24,8 @@ const compiler = join(root, "node_modules", "typescript", "bin", "tsc");
 const [releasePath, evidencePath] = process.argv.slice(2);
 if (releasePath === undefined || evidencePath === undefined) throw new Error("usage: verify-registry.ts <release.json> <evidence.json>");
 const release = JSON.parse(await readFile(releasePath, "utf8")) as { repository: string; source: string; packages: ReleasePackage[] };
-assert.ok(Array.isArray(release.packages) && release.packages.length === 5, "release.json names the five packages");
+assert.deepEqual(Array.isArray(release.packages) ? release.packages.map(item => item.name).toSorted() : undefined,
+  releasedPackages().map(entry => entry.name).toSorted(), "release.json names exactly the released packages");
 const typesNode = (JSON.parse(await readFile(join(root, "node_modules", "@types", "node", "package.json"), "utf8")) as { version: string }).version;
 
 const consumer = await realpath(await mkdtemp(join(tmpdir(), "ef-registry-consumer-")));

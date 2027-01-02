@@ -115,7 +115,7 @@ const state = await import(folder + "/state.ts")
 const named = (load) => /import\\("\\.\\/([\\w-]+)\\.ts"\\)/.exec(load.toString())[1]
 const described = describePlugin({
   plugin, definitions: Object.entries(state),
-  identity: { version: "1.0.0", title: "Rules", builtWith: "0.2.0" },
+  identity: { version: "1.0.0", title: "Rules", builtWith: "0.3.0" },
   fileOf: (load) => "logic/" + named(load) + ".js",
   viewOf: (load) => ({ web: "views/" + named(load) + ".js", html: false }),
   installed: [{ plugin: "acme/projects", version: "1.0.0" }, { plugin: "bob/history", version: "1.0.0" }],
@@ -146,7 +146,7 @@ const prepare = async (root: string): Promise<string> => {
   await mkdir(owner)
   await writeFile(join(owner, "package.json"), JSON.stringify({ name: "@test/chain-owner", version: "1.0.0", type: "module",
     exports: { types: "./dist/index.d.ts", import: "./dist/index.js" }, files: ["dist"],
-    peerDependencies: { "@extension-foundation/core": "0.2.0", typebox: "1.4.12" } }))
+    peerDependencies: { "@extension-foundation/core": "0.3.0", typebox: "1.4.12" } }))
   await writeFile(join(owner, "index.ts"), rewritten(await readFile(join(chain, "app.ts"), "utf8")))
   await run([join(consumer, "node_modules", "typescript", "bin", "tsc"), "--ignoreConfig", "--module", "nodenext",
     "--moduleResolution", "nodenext", "--target", "es2024", "--declaration", "--outDir", "dist", "index.ts"], owner)

@@ -51,7 +51,7 @@ test("static managed drift detects changed or missing transitive bytes", async (
   const id = "app/files.read"
   const reference = { id, kind: "capability" as const, package: "@test/app", version: "1.0.0", entry: "@test/app", path: ["read"],
     digest: await packageContent(app), closure: await packageClosure(app, "@test/app") }
-  const manifest = { format: 1 as const, id: "acme/projects", version: "1.0.0", title: "Projects", builtWith: "0.2.0",
+  const manifest = { format: 1 as const, id: "acme/projects", version: "1.0.0", title: "Projects", builtWith: "0.3.0",
     contributes: [], needs: [{ id, contract: `sha256:${"b".repeat(64)}` }], requires: [], settings: [], environment: [], files: [], state: [],
     opens: { places: [], items: [], events: [], operations: [{ id: "acme/projects/call", exportName: "call", input: { type: "object" },
       output: { type: "object" }, allow: ["check" as const], uses: [{ id }], contractReferences: { format: 1 as const, entries: [reference] } }] } }
@@ -86,7 +86,7 @@ test("direct owner declarations match the installed version or exact local archi
   const { generateContract, packContract, verifyProjectOwner } = await import("../../../src/features/packing/index.ts")
   const root = await mkdtemp(join(tmpdir(), "direct-owner-")), owner = join(root, "node_modules/@test/owner")
   await mkdir(owner, { recursive: true })
-  const base = { format: 1 as const, id: "test/owner", version: "1.0.0", title: "Owner", builtWith: "0.2.0", contributes: [], needs: [], requires: [],
+  const base = { format: 1 as const, id: "test/owner", version: "1.0.0", title: "Owner", builtWith: "0.3.0", contributes: [], needs: [], requires: [],
     state: [], settings: [], environment: [], files: [], opens: { places: [], items: [], operations: [], events: [] } }
   for (const [name, bytes] of generateContract(base)) await writeFile(join(owner, name), bytes)
   const digest = await packageContent(owner), archive = join(root, "owner.tgz")

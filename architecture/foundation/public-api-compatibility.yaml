@@ -69,3 +69,35 @@ packages:
     approvedBreakingChanges:
       - fingerprint: "sha256:0c85e0cd17a74d1a7e736d28dddbd8c4aeaa10df0961820cf785db94886a3c55"
         decisionId: ADR-0022
+  - packageName: "@extension-foundation/host"
+    packageRoot: packages/host
+    manifestPath: packages/host/package.json
+    entrypoints:
+      - exportPath: "."
+        declarationEntryPoint: packages/host/dist/index.d.ts
+      - exportPath: "./client"
+        declarationEntryPoint: packages/host/dist/client/index.d.ts
+      - exportPath: "./dom"
+        declarationEntryPoint: packages/host/dist/dom/index.d.ts
+      - exportPath: "./dom/testing"
+        declarationEntryPoint: packages/host/dist/dom/testing/index.d.ts
+      - exportPath: "./react"
+        declarationEntryPoint: packages/host/dist/react/index.d.ts
+      - exportPath: "./testing"
+        declarationEntryPoint: packages/host/dist/testing.d.ts
+      - exportPath: "./trial"
+        declarationEntryPoint: packages/host/dist/trial/index.d.ts
+    nonTypeExports: []
+    tsconfigPath: packages/host/tsconfig.json
+    releasedBaselinePath: architecture/public-api/host.json
+    approvedBreakingChanges: []
+  - packageName: "@extension-foundation/kit"
+    packageRoot: packages/kit
+    manifestPath: packages/kit/package.json
+    entrypoints:
+      - exportPath: "."
+        declarationEntryPoint: packages/kit/dist/index.d.ts
+    nonTypeExports: []
+    tsconfigPath: packages/kit/tsconfig.json
+    releasedBaselinePath: architecture/public-api/kit.json
+    approvedBreakingChanges: []

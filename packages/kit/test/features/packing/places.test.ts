@@ -6,7 +6,7 @@ import { generateContract } from "../../../src/features/packing/index.ts"
 
 test("contract generation preserves action semantics and first-place fields", () => {
   const manifest: Manifest = {
-    format: 1, id: "a/b", version: "1.0.0", title: "B", builtWith: "0.2.0", contributes: [], needs: [],
+    format: 1, id: "a/b", version: "1.0.0", title: "B", builtWith: "0.3.0", contributes: [], needs: [],
     opens: { places: ["menu-action", "page", "settings-section", "widget", "panel"].map((kind, index) => ({ id: `a/b/p${index}`, exportName: `p${index}`, kind, input: { type: "object", properties: {} } })), items: [], operations: [], events: [] },
     requires: [], state: [{ id: "a/b/status", exportName: "status", value: { type: "string" }, initial: "ready", keep: "always", for: "person", allow: ["read"] }], settings: [], environment: [], files: [],
   }

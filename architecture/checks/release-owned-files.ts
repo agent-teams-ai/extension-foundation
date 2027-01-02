@@ -1,7 +1,9 @@
 // Released API baselines and changelogs are written only by the Changesets
 // version step (`pnpm release:version`). A feature change that edits them could
 // hide an API change from the public API check, so a pull request may change
-// them only together with that package's version (ADR-0020).
+// them only together with that package's version (ADR-0020). The first baseline
+// of a package is admitted once outside a release, because it records the API
+// the already published version ships and no earlier baseline exists to edit.
 //
 //   node architecture/checks/release-owned-files.ts <base-commit>
 import { fileURLToPath } from "node:url";
@@ -13,13 +15,16 @@ export interface ChangedFile { readonly status: string; readonly path: string }
 
 const releaseOwned = /^(?:architecture\/public-api\/([a-z0-9-]+)\.json|packages\/([a-z0-9-]+)\/CHANGELOG\.md)$/u;
 
-export function releaseOwnedErrors(changes: readonly ChangedFile[], versionChanged: (packageName: string) => boolean): string[] {
+export function releaseOwnedErrors(changes: readonly ChangedFile[], versionChanged: (packageName: string) => boolean,
+  baselineAtBase: (packageName: string) => boolean = () => true): string[] {
   const errors: string[] = [];
   for (const { status, path } of changes) {
     const match = releaseOwned.exec(path);
     if (match === null) continue;
     const packageName = match[1] ?? match[2]!;
+    const baseline = match[1];
     if (status === "D") errors.push(`${path}: a release-owned file cannot be deleted`);
+    else if (baseline !== undefined && status === "A" && !baselineAtBase(packageName)) continue;
     else if (!versionChanged(packageName)) {
       errors.push(`${path}: changes only in a release with a new packages/${packageName}/package.json version`);
     }
@@ -92,12 +97,16 @@ export async function releaseOwnedErrorsForRevisions(repository: string, base: s
     if (name !== undefined && change.status !== "D") packages.add(name);
   }
   const changedVersions = new Set<string>();
+  const baselinesAtBase = new Set<string>();
   for (const name of packages) {
     const previous = await versionAt(repository, before, name, false);
     const current = await versionAt(repository, after, name, true);
     if (current !== previous) changedVersions.add(name);
+    if ((await git(repository, ["ls-tree", "-z", "--full-tree", before, "--", "architecture/public-api/" + name + ".json"])) !== "") {
+      baselinesAtBase.add(name);
+    }
   }
-  return releaseOwnedErrors(changes, name => changedVersions.has(name));
+  return releaseOwnedErrors(changes, name => changedVersions.has(name), name => baselinesAtBase.has(name));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

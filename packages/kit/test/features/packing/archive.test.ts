@@ -16,7 +16,7 @@ const deep = `assets/${"d".repeat(120)}/${"f".repeat(60)}.txt`
 const sources = { "logic/main.js": "export const run = () => 1\n", "assets/b.txt": "b", "assets/A.txt": "A", [deep]: "long" }
 
 const manifestFor = (files: ReadonlyMap<string, Uint8Array>): Manifest => ({
-  format: 1, id: "acme/projects", version: "1.2.0", title: "Projects", builtWith: "0.2.0",
+  format: 1, id: "acme/projects", version: "1.2.0", title: "Projects", builtWith: "0.3.0",
   contributes: [], needs: [], opens: { places: [], items: [], operations: [], events: [] },
   requires: [], state: [], settings: [], environment: [],
   files: [...files].map(([path, bytes]) => ({ path, digest: `sha256:${sha256(bytes)}`, size: bytes.length, purpose: "logic" as const })),

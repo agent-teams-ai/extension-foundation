@@ -14,7 +14,7 @@ import { generateContract } from "../../../src/features/packing/index.ts"
 const text = (files: ReadonlyMap<string, Uint8Array>, path: string): string => new TextDecoder().decode(files.get(path))
 
 const manifest = (title: string): Manifest => ({
-  format: 1, id: "acme/projects", version: "1.2.0", title: "Projects", builtWith: "0.2.0",
+  format: 1, id: "acme/projects", version: "1.2.0", title: "Projects", builtWith: "0.3.0",
   contributes: [], needs: [], requires: [], settings: [], environment: [], files: [],
   opens: {
     places: [{ id: "acme/projects/tabs", exportName: "projectTabs", kind: "tab", input: { type: "object", title, required: ["a"], properties: { a: { type: "string" }, title: { type: "string" } } } }],

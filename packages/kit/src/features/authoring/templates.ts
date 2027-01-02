@@ -9,10 +9,17 @@ export interface Written {
   readonly place?: { readonly package: string; readonly name: string } | undefined
 }
 
-// The versions the kit was released with.
-const versions = { core: "0.2.0", host: "0.2.0", typebox: "1.4.12", react: "19.3.1", reactTypes: "19.3.4" }
-
 const templates = fileURLToPath(new URL("../../../templates/", import.meta.url))
+
+// The versions of the other packages the kit was released with.
+const otherVersions = { typebox: "1.4.12", react: "19.3.1", reactTypes: "19.3.4" }
+
+// Every Extension Foundation package is released under one version; the kit names its own.
+const ownVersion = async (): Promise<string> => {
+  const manifest = JSON.parse(await readFile(new URL("../../../package.json", import.meta.url), "utf8")) as { version?: unknown }
+  if (typeof manifest.version !== "string") throw new Error("kit package.json has no version")
+  return manifest.version
+}
 
 const readFolder = async (name: string): Promise<readonly (readonly [string, string])[]> => {
   const folder = join(templates, name)
@@ -24,12 +31,12 @@ const readFolder = async (name: string): Promise<readonly (readonly [string, str
   }))
 }
 
-const packageJson = ({ id, place }: Written): string => {
+const packageJson = ({ id, place }: Written, kit: string): string => {
   const view = place === undefined ? {} : {
-    "@types/react": versions.reactTypes, react: versions.react, "react-dom": versions.react,
+    "@types/react": otherVersions.reactTypes, react: otherVersions.react, "react-dom": otherVersions.react,
   }
   const devDependencies = {
-    "@extension-foundation/core": versions.core, "@extension-foundation/host": versions.host, ...view, typebox: versions.typebox, typescript: typescriptVersion,
+    "@extension-foundation/core": kit, "@extension-foundation/host": kit, ...view, typebox: otherVersions.typebox, typescript: typescriptVersion,
   }
   const name = id.slice(id.indexOf("/") + 1)
   const displayName = `${name.charAt(0).toUpperCase()}${name.slice(1)}`
@@ -58,5 +65,5 @@ export async function pluginFiles(written: Written): Promise<ReadonlyMap<string,
   }
   const filled = (text: string): string =>
     Object.entries(values).reduce((result, [key, value]) => result.replaceAll(key, value), text)
-  return new Map([["package.json", packageJson(written)], ...entries.map(([path, text]) => [path, filled(text)] as const)])
+  return new Map([["package.json", packageJson(written, await ownVersion())], ...entries.map(([path, text]) => [path, filled(text)] as const)])
 }

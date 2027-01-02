@@ -81,6 +81,13 @@ test("released API baselines and changelogs change only with their package versi
     ["packages/node-catalog/CHANGELOG.md: changes only in a release with a new packages/node-catalog/package.json version"]);
   assert.deepEqual(errors("D", "architecture/public-api/core.json"),
     ["architecture/public-api/core.json: a release-owned file cannot be deleted"]);
+  const firstBaseline = (status: string, path: string, atBase: boolean) =>
+    releaseOwnedErrors([{ status, path }], name => released.has(name), () => atBase);
+  assert.deepEqual(firstBaseline("A", "architecture/public-api/kit.json", false), [], "a package's first baseline is admitted once");
+  assert.deepEqual(firstBaseline("A", "architecture/public-api/kit.json", true),
+    ["architecture/public-api/kit.json: changes only in a release with a new packages/kit/package.json version"]);
+  assert.deepEqual(firstBaseline("M", "architecture/public-api/kit.json", false),
+    ["architecture/public-api/kit.json: changes only in a release with a new packages/kit/package.json version"]);
 });
 
 

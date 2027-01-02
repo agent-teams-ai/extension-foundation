@@ -1,0 +1,363 @@
+{
+  "schemaVersion": 1,
+  "packageName": "@extension-foundation/kit",
+  "packageVersion": "0.3.0",
+  "extractorVersion": "typescript-native/7.0.2",
+  "entrypoints": [
+    {
+      "exportPath": ".",
+      "items": [
+        {
+          "canonicalReference": "@extension-foundation/kit!Answer#complete:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!Answer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly complete: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!Answer#ok:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!Answer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly ok: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!Answer#problems:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!Answer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly problems: readonly Problem[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!Answer#warnings:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!Answer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly warnings: readonly Problem[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!Answer:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface Answer"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!BuildViewsOptions#index:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!BuildViewsOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly index: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!BuildViewsOptions#name:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!BuildViewsOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly name: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!BuildViewsOptions#packageRoot:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!BuildViewsOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly packageRoot: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!BuildViewsOptions#pluginId:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!BuildViewsOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly pluginId: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!BuildViewsOptions#styles:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!BuildViewsOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly styles: \"shared\" | \"own\" | \"frame\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!BuildViewsOptions:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface BuildViewsOptions"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!BuiltViews#files:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!BuiltViews:interface",
+          "parentKind": "Interface",
+          "signature": "readonly files: ReadonlyMap<string, Uint8Array>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!BuiltViews#view:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!BuiltViews:interface",
+          "parentKind": "Interface",
+          "signature": "readonly view: BuiltView;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!BuiltViews:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface BuiltViews"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!CheckRequest#against:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!CheckRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly against?: string | undefined;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!CheckRequest#folder:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!CheckRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly folder: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!CheckRequest:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CheckRequest extends ProjectExecution"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!CreateInput#folder:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!CreateInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly folder: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!CreateInput#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!CreateInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!CreateInput#place:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!CreateInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly place?: string | undefined;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!CreateInput#universal:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!CreateInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly universal?: boolean | undefined;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!CreateInput:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface CreateInput"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!PackAnswer#contract:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!PackAnswer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly contract?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!PackAnswer#digest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!PackAnswer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly digest?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!PackAnswer#file:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!PackAnswer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly file?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!PackAnswer:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface PackAnswer extends Answer"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!PackArchiveInput#files:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!PackArchiveInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly files: ReadonlyMap<string, Uint8Array>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!PackArchiveInput#license:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!PackArchiveInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly license?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!PackArchiveInput#manifest:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!PackArchiveInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly manifest: Manifest;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!PackArchiveInput#readme:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!PackArchiveInput:interface",
+          "parentKind": "Interface",
+          "signature": "readonly readme?: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!PackArchiveInput:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface PackArchiveInput"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!ProjectExecution#signal:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!ProjectExecution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly signal?: AbortSignal | undefined;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!ProjectExecution#trustProject:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!ProjectExecution:interface",
+          "parentKind": "Interface",
+          "signature": "readonly trustProject?: boolean | undefined;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!ProjectExecution:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface ProjectExecution"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!TryAnswer#omitted:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!TryAnswer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly omitted: {\n    readonly steps: number;\n    readonly entries: number;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!TryAnswer#permissions:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!TryAnswer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly permissions: \"simulated-session\" | \"ask\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!TryAnswer#profile:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!TryAnswer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly profile: \"trusted-local-project\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!TryAnswer#steps:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!TryAnswer:interface",
+          "parentKind": "Interface",
+          "signature": "readonly steps: readonly Json[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!TryAnswer:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface TryAnswer extends Answer"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!TryRequest#folder:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!TryRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly folder: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!TryRequest#plan:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!TryRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly plan?: string | undefined;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!TryRequest#with:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/kit!TryRequest:interface",
+          "parentKind": "Interface",
+          "signature": "readonly with?: readonly string[] | undefined;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!TryRequest:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface TryRequest extends ProjectExecution"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!buildViews:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function buildViews(entry: string, options: BuildViewsOptions): Promise<BuiltViews>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!checkPlugin:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function checkPlugin(request: CheckRequest): Promise<Answer>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!createPlugin:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function createPlugin(input: CreateInput): Promise<Answer>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!generateContract:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function generateContract(manifest: Manifest): ReadonlyMap<string, Uint8Array>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!packArchive:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function packArchive(input: PackArchiveInput): Promise<Uint8Array>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!packPlugin:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function packPlugin(request: ProjectExecution & {\n    readonly folder: string;\n    readonly out: string;\n}): Promise<PackAnswer>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/kit!tryPlugin:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/kit!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function tryPlugin(request: TryRequest): Promise<TryAnswer>;"
+        }
+      ]
+    }
+  ]
+}
