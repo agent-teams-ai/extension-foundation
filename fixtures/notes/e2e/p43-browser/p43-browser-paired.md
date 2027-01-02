@@ -77,3 +77,22 @@ release/retire/close gate all live once in the shared browser bridge
 applications). Workspace keeps only its product policy (`application-policy.ts`,
 `application-data.ts`) and its stores (`plugin-storage.ts`); none of admission,
 opening, generation, revoke, custody or cleanup is carried a second time.
+
+## Observed run (2027-01-02, Hetzner `workers-fsn1-01`)
+
+One execution of this exact command completed exit 0 in 20.6 s:
+
+- receipt `pair-runs/ef-p43-two-process-B4vhhE/receipt.json` SHA-256
+  `489c5a5aebc031723285b889ce8f1bc516f1da18613ba4e402ca23c6d136843a`
+  (201 B owner record `35c8254c…`), `result: orchestration-assertions-passed`,
+  `noteProject: Парус`, `workspaceProject: Берег`, two Carol deliveries
+  `webDigest 16993949…` (79 B), `browserErrors.count: 0`;
+- notes PID 1838825, workspace PID 1838893; supervisor lease removed, no owner
+  process left behind; operator observed the two pre-existing retained owners
+  of the earlier 93e scratch untouched;
+- bridge `paired-app-bridge.mjs` `a61a0570…`, bundles `5b3fef2b…` / `a1728dba…`,
+  supervisor `395a30f0…`, notes child `b991fe39…`, workspace child `1e79f507…`.
+
+The earlier Firefox witness receipt `7e3412ab…` remains attached to its own bytes
+(the pre-bridge sources and the symlinked-layout bundle hashes `cd160843…` /
+`d9e41f52…`). This run does not prove the limitations listed above.
