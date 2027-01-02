@@ -18,7 +18,9 @@ export const resolveForeign = (guard: Guard, foreign: Foreign) => Effect.gen(fun
   const resolved = yield* guard.states.resolve(yield* pinned(guard, refOf(foreign)))
   const before = foreign.bound
   if (before !== undefined) {
-    if (before.ref.installation.installationId !== resolved.ref.installation.installationId || before.ref.installation.data !== resolved.ref.installation.data) {return yield* guard.failures.call("unavailable", "later")}
+    if (before.ref.installation.installationId !== resolved.ref.installation.installationId ||
+      before.ref.installation.generationId !== resolved.ref.installation.generationId ||
+      before.ref.installation.data !== resolved.ref.installation.data) {return yield* guard.failures.call("unavailable", "later")}
     if (objectKey(before.object) !== objectKey(resolved.object)) {return yield* guard.failures.call("denied", "never")}
   }
   return resolved

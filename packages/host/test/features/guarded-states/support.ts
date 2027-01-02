@@ -59,7 +59,7 @@ const rootDeclaration = declareModule({
 })
 
 export interface World {
-  installation: { readonly installationId: string; readonly data: string }
+  installation: { readonly installationId: string; readonly generationId: string; readonly data: string }
   mappedObject?: ObjectId
   beforeRead?: () => Effect.Effect<void>
   /** What the application answers; by default yes to every question. */
@@ -69,7 +69,7 @@ export interface World {
   readonly requests: AccessRequest[]
 }
 export const world = (): World => ({
-  installation: { installationId: "test-installation", data: "test-data" },
+  installation: { installationId: "test-installation", generationId: "test-generation", data: "test-data" },
   may: async (questions) => questions.map(() => true),
   decide: () => ({ allowed: true, limits: [], objects: "every" }),
   asked: [],
@@ -102,7 +102,8 @@ export const memoryStates = (seen = world()): PluginStates => {
   const keyOf = (ref: StateRef) => JSON.stringify([ref.key, ref.state, ref.itemKey ?? null])
   const known = (ref: StateRef): Effect.Effect<string, InvalidValue> =>
     (ref.state === "acme/notes/mine" || ref.state === "acme/notes/tally") && (ref.installation === undefined ||
-      (ref.installation.installationId === seen.installation.installationId && ref.installation.data === seen.installation.data))
+      (ref.installation.installationId === seen.installation.installationId && ref.installation.generationId === seen.installation.generationId &&
+        ref.installation.data === seen.installation.data))
       ? Effect.succeed(keyOf(ref))
       : Effect.fail(new InvalidValue({ target: ref.state, problems: ["unknown state"] }))
   const current = (key: string): StateValue => values.get(key) ?? { revision: 0, value: 0, activity: undefined }
@@ -189,8 +190,8 @@ export const prepareGuarded = (seen: World) => {
 }
 
 export const installationKey = { area: "team", plugin: "acme/notes" }
-export const tally = (id: string) => ({ installation: { installationId: "test-installation", data: "test-data" }, key: installationKey, state: "acme/notes/tally", subject: ann, itemKey: { id } })
-export const mine = { installation: { installationId: "test-installation", data: "test-data" }, key: installationKey, state: "acme/notes/mine", subject: ann }
+export const tally = (id: string) => ({ installation: { installationId: "test-installation", generationId: "test-generation", data: "test-data" }, key: installationKey, state: "acme/notes/tally", subject: ann, itemKey: { id } })
+export const mine = { installation: { installationId: "test-installation", generationId: "test-generation", data: "test-data" }, key: installationKey, state: "acme/notes/mine", subject: ann }
 
 /** Runs `body` against the real module under a `TestClock`. */
 export async function scenario<A, E>(

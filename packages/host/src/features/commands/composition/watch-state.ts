@@ -40,7 +40,7 @@ export const watchState = (wired: Wired, state: AreaState, request: Watching) =>
   const cause = yield* causeOf(wired, by, 10_000)
   const caller = { plugin: from.plugin, version: source.installation.version, contribution: from.contribution }
   const foreign = { area: state.area, caller, wanted: { state: state.rename(wanted.state), itemKey: wanted.itemKey }, cause }
-  const ref = { installation: { installationId: source.installation.installationId, data: source.installation.data }, key: source.installation.key, state: wanted.state, subject: by, ...(wanted.itemKey === undefined ? {} : { itemKey: wanted.itemKey }) }
+  const ref = { installation: { installationId: source.installation.installationId, generationId: source.installation.generationId, data: source.installation.data }, key: source.installation.key, state: wanted.state, subject: by, ...(wanted.itemKey === undefined ? {} : { itemKey: wanted.itemKey }) }
   const subscribe = Effect.gen(function* () {
     if (own) {yield* wired.guarded.watch(ref, changed)}
     else {yield* wired.guarded.watchForeign(foreign, forwardForeign(source.runtime.current, observer, {

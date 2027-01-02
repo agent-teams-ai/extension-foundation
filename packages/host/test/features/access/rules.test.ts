@@ -286,6 +286,17 @@ test("14: the plugin's own things need no question, a foreign operation and a fl
   assert.deepEqual([wrapping.seen.asked[0]?.reads, wrapping.seen.asked[0]?.sends], [["a"], ["b"]])
 })
 
+test("a direct person call of an operation is asked of the application's rights for its object", async () => {
+  const noted = "acme/notes/mark"
+  const open = facts({ targets: [operation(noted, { object: { type: noted, id: ["noteId"] } })] })
+  const found = await decisions({ may: (questions) => questions.map(({ object }) => object?.id[0] === "p1") }, open, [
+    request(noted, { caller: null, input: { noteId: "p1" } }),
+    request(noted, { caller: null, input: { noteId: "p2" } }),
+  ])
+  assert.deepEqual(found.answers, [true, "never"])
+  assert.deepEqual(found.seen.may[0]?.map(({ action, object }) => [action, object?.id[0]]), [[noted, "p1"]])
+})
+
 test("an unknown target, an undeclared one and another plugin's contribution are refused", async () => {
   const found = await decisions({ grants: [grant({ target: write })] }, user, [
     request("host/nothing"), request(write, { caller: "acme/notes/nobody" }), request("acme/other/op"),

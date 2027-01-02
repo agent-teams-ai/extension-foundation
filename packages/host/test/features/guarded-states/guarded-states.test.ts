@@ -151,10 +151,11 @@ test("an unresolved foreign target is unavailable before access is asked", async
 })
 
 
-test("a delayed foreign read never returns a value from a replaced installation or data set", async () => {
+test("a delayed foreign read never returns a value from a replaced installation, generation or data set", async () => {
   for (const next of [
-    { installationId: "reinstalled", data: "test-data" },
-    { installationId: "test-installation", data: "replacement-data" },
+    { installationId: "reinstalled", generationId: "test-generation", data: "test-data" },
+    { installationId: "test-installation", generationId: "test-generation", data: "replacement-data" },
+    { installationId: "test-installation", generationId: "next-generation", data: "test-data" },
   ]) {
     const seen = world()
     await scenario(seen, (guarded) => Effect.gen(function* () {

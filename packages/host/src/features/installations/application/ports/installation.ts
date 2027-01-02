@@ -36,7 +36,7 @@ export interface Choices {
   readonly order: { readonly [target: string]: readonly string[] }
 }
 export interface StateRef {
-  readonly installation?: { readonly installationId: string; readonly data: string }
+  readonly installation?: { readonly installationId: string; readonly generationId: string; readonly data: string }
   readonly key: PluginKey
   readonly state: string
   readonly subject: Subject

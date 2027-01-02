@@ -36,7 +36,7 @@ function rightsStep(run: Run, call: {
   readonly needed: Needed
 }): Effect.Effect<void, Refused> {
   const { target, units, needed } = call
-  if (target.kind === "operation" || (target.kind !== "capability" && target.object === undefined)) {
+  if (target.kind !== "capability" && target.object === undefined) {
     return Effect.void
   }
   const { area, cause } = run.request
