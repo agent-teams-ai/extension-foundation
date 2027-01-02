@@ -31,6 +31,7 @@ function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly a
   const windows = useWindows()
   const container = useRef<HTMLSpanElement>(null)
   const live = useRef(false)
+  const drawnPlace = useRef<unknown>(undefined)
   const identity = attachmentKey(props.item, props.input)
   const [attachment, setAttachment] = useState<ViewAttachment>()
   const [timedOut, timeout] = useState(false)
@@ -45,12 +46,15 @@ function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly a
   }, [host.components, host.special, nestedPlace])
   useEffect(() => {
     live.current = true
+    const opener = windowOpener({ document, owner: props.item.plugin, container: () => container.current ?? undefined,
+      live: () => live.current,
+      ...(host.page?.trusted === undefined ? {} : { trusted: host.page.trusted }),
+      ...(host.page?.windows === undefined ? {} : { frames: host.page.windows }),
+      draw: (_placeId, input, body) => { const key = windows.add({ place: drawnPlace.current, input, body }); return () => { windows.remove(key) } },
+    })
     const owned = host.client.view(props.item, props.input, {
       root: document, styles: document.head, overlay: document.body, place: unavailablePlace, theme: host.theme,
-      open: (place, face) => windowOpener({ document, owner: props.item.plugin, container: container.current ?? undefined,
-        live: () => live.current,
-        draw: (_placeId, input, body) => { const key = windows.add({ place, input, body }); return () => { windows.remove(key) } },
-      }).open(place, face as WindowFace),
+      open: (place, face) => { drawnPlace.current = place; return opener.open(place, face as WindowFace) },
     })
     setAttachment(owned)
     let active = true

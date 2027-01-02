@@ -124,6 +124,7 @@ export function attemptView(options: AttemptOptions): () => void {
   try {
     const windows = windowOpener({ document, owner: item.plugin, container: options.element, live,
       ...(page.trusted === undefined ? {} : { trusted: page.trusted }),
+      ...(page.windows === undefined ? {} : { frames: page.windows }),
       draw: windowContent({ document, client, page, report }) })
     attachment = client.view(item, options.input, { root, styles: styleTarget, overlay, theme: page.theme,
       open: windows.open, place: () => { throw new CallError("unavailable", "never") },

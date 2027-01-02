@@ -1,6 +1,7 @@
 export { PluginHost, usePluginClient } from "./host.ts"
 export { Place } from "./place.ts"
 export { Spot } from "./spot.ts"
+export { openQuestion } from "../dom/windows.ts"
 export type { BuiltIn, Components, FailureProps, PluginHostProps, ShownItem } from "./contracts.ts"
 export type { PlacePoint } from "@extension-foundation/core/ui/react"
 export type { NativeFieldProps } from "./native-field.ts"

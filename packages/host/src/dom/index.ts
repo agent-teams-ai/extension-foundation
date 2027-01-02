@@ -44,6 +44,8 @@ export interface PageSetup {
   readonly timer?: ClientTimer
   /** Delivery policy of page actions; a browser delivers trusted events, tests may supply their own. */
   readonly trusted?: (event: Event) => boolean
+  /** Application-drawn frames of windows; order, focus and Escape stay with the Host. */
+  readonly windows?: import("./windows.ts").WindowFrames
   readonly reportError: (error: unknown) => void
   readonly fixture?: FixturePage
   /** Resolves only page-owner-approved media for this attachment; no implicit network access. */
@@ -63,3 +65,5 @@ export type { SpotOptions, SpotPoint, SpotWay } from "./spots.ts"
 export { createStyleOwner } from "./styles.ts"
 export type { StyleOwner } from "./styles.ts"
 export type { CreateComponent, ImageLease } from "./contracts.ts"
+export { openQuestion } from "./windows.ts"
+export type { WindowFrame, WindowFrames } from "./windows.ts"
