@@ -381,3 +381,75 @@ test("a built-in React view opens a window through ctx.ui.open and the place is 
     assert.equal(document.activeElement, opener, "focus returns to the built-in opener")
   } finally { await p.close() }
 })
+
+test("a window follows its opening view through revoke, regrant and close on the same owner", async () => {
+  const f = fixture(), time = clock()
+  const events: string[] = []
+  const handles: WindowHandle[] = []
+  const client: PluginClient = { ...f.client, viewFile: async () => new Uint8Array([1]) }
+  const owner = {
+    styles: createStyleOwner(), timer: time.timer, trusted: (_event: Event) => true, reportError: (_error: unknown) => {},
+    fixture: {
+      allows: () => true,
+      reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+      load: async () => (element: HTMLElement, ctx: ViewContext): void | (() => void) => {
+        if (typeof (ctx.input as { projectId?: unknown }).projectId === "string") {
+          element.textContent = `window content ${String((ctx.input as { projectId: string }).projectId)}`
+          return () => { events.push("window-item") }
+        }
+        const button = element.ownerDocument.createElement("button")
+        button.textContent = "Open history"
+        button.addEventListener("click", () => { handles.push(ctx.ui.open(windowPlace, { as: "window", input: { projectId: "P7" } })) })
+        element.append(button)
+        return () => { events.push("opener") }
+      },
+    },
+  }
+  const source = (reference: string) => [{ ...installed("tab", "view.js"), from: { reference } }]
+  f.place("app/main/tabs").write(source("grant-1"))
+  f.place("acme/one/window").write([{ ...installed("panel", "panel.js"), fields: { title: "History" } }])
+  const p = await page({ client, components: {}, page: owner, failure: Failure }, createElement(Place, { point, input: {} }))
+  await settle()
+  try {
+    const first = p.container.querySelector<HTMLButtonElement>("button")
+    assert.ok(first)
+    first.focus()
+    trusted(first, "click")
+    await settle()
+    assert.ok(dialogOf())
+    assert.equal(handles.length, 1)
+    const opened = handles[0]!
+    let revoked = false
+    void opened.closed.then(() => { revoked = true })
+
+    // Revoke: the Host replaces the source reference and forgets the old one, so the opening view is retired.
+    await act(async () => { f.place("app/main/tabs").write(source("grant-2")) })
+    await settle()
+    assert.equal(dialogOf(), null, "the window closes with the view that opened it")
+    assert.equal(revoked, true)
+    assert.equal(events.filter(entry => entry === "window-item").length, 1, "the window contribution was disposed once")
+    opened.close()
+    await settle()
+    assert.equal(dialogOf(), null, "the revoked handle cannot close a window of the regranted owner")
+    assert.equal(handles.length, 1)
+
+    // Regrant: a fresh action on the regranted source opens a fresh window of the same owner.
+    const second = p.container.querySelector<HTMLButtonElement>("button")
+    assert.ok(second)
+    second.focus()
+    trusted(second, "click")
+    await settle()
+    assert.ok(dialogOf(), "the regranted source opens its window")
+    assert.equal(handles.length, 2)
+    assert.notEqual(handles[1], opened)
+    assert.match(dialogOf()?.textContent ?? "", /window content P7/u)
+
+    // Close: the fresh handle closes its own window and returns focus to the regranted opener.
+    handles[1]!.close()
+    await settle()
+    assert.equal(dialogOf(), null)
+    assert.equal(document.activeElement, second, "focus returns to the opener of the same owner")
+    assert.equal(events.filter(entry => entry === "window-item").length, 2)
+  } finally { await p.close() }
+  assert.ok(f.attachments.every(attachment => attachment.closed === 1))
+})
