@@ -1,0 +1,166 @@
+// Copy into the root of an isolated, installed synthetic Notes consumer.
+// The three remaining scale profiles, measured separately from the 1,000-install run:
+// the application start with the installed catalogue and no plugin invoked, one failed plugin
+// among the installed 1,000, and one update that fans out to 100 dependants.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { statfsSync } from 'node:fs'
+import { mkdtemp, readFile, realpath } from 'node:fs/promises'
+import { isAbsolute, join, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { performance } from 'node:perf_hooks'
+import test from 'node:test'
+import { openApplication } from './src/application.ts'
+
+const manifestPath = process.env.EF_SCALE_INPUT
+const fanoutPath = process.env.EF_FANOUT_INPUT
+const brokenPath = process.env.EF_BROKEN_ARCHIVE
+const dataParent = process.env.EF_SCALE_DATA_PARENT
+const maxMs = Number(process.env.EF_SCALE_RUN_BUDGET_MS ?? '3600000')
+const minFree = Number(process.env.EF_SCALE_MIN_FREE_BYTES ?? '3072000000')
+const subject = { kind: 'person', id: 'local' }
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const round = value => Math.round(value * 1000) / 1000
+
+test('installed scale profiles: start with no plugin invoked, one failed plugin, update fan-out to 100 dependants', { timeout: 3600000 }, async () => {
+  assert.ok(manifestPath && fanoutPath && dataParent, 'absolute input, fanout manifest and data parent required')
+  assert.ok(isAbsolute(manifestPath) && isAbsolute(fanoutPath) && isAbsolute(dataParent), 'paths must be absolute')
+  assert.ok(Number.isSafeInteger(minFree) && minFree >= 3072000000, 'minimum free space must be at least 3072000000 bytes')
+  const input = JSON.parse(await readFile(manifestPath, 'utf8'))
+  const fanout = JSON.parse(await readFile(fanoutPath, 'utf8'))
+  assert.equal(input.kind, 'synthetic-kit-scale-input')
+  assert.equal(fanout.kind, 'synthetic-fanout-input')
+  assert.equal(new Set(input.entries.map(entry => entry.id)).size, input.count)
+  for (const entry of [...input.entries, ...fanout.entries]) assert.equal(digest(await readFile(entry.archive)), entry.sha256)
+  const brokenDigest = brokenPath ? digest(await readFile(brokenPath)) : undefined
+  const budget = () => {
+    const capacity = statfsSync(dataParent)
+    assert.ok(capacity.bavail * capacity.bsize >= minFree, 'scale-disk-floor')
+  }
+  const consumer = await realpath(import.meta.dirname)
+  for (const name of ['@extension-foundation/core', '@extension-foundation/host']) {
+    const resolved = await realpath(fileURLToPath(import.meta.resolve(name)))
+    const rel = relative(consumer, resolved)
+    assert.ok(rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel), `${name} must resolve inside the clean consumer`)
+  }
+  const open = async data => {
+    const from = performance.now()
+    const app = await openApplication(data, { borrow: () => {} })
+    const ms = performance.now() - from
+    return { app, ms, rss: process.memoryUsage().rss }
+  }
+  const close = async app => {
+    const report = await app.close()
+    assert.equal(report.complete, true); assert.equal(report.settled, true); assert.deepEqual(report.debts, [])
+  }
+  // 1. baseline: an installed application with no catalogued plugin at all.
+  const baselineData = await mkdtemp(join(dataParent, 'scale-profiles-empty-'))
+  const baseline = await open(baselineData)
+  const baselineListFrom = performance.now()
+  assert.equal((await baseline.app.area.list()).length, 0)
+  const baselineListMs = performance.now() - baselineListFrom
+  await close(baseline.app)
+  const baselineRss = process.memoryUsage().rss
+  // 2. the 1,000-install catalogue; its previews expire after 300 s, so pace like run-1000.
+  const data = await mkdtemp(join(dataParent, 'scale-profiles-'))
+  const first = await open(data)
+  const area = first.app.area
+  const installStart = performance.now()
+  let installed = 0
+  for (const entry of input.entries) {
+    budget()
+    const review = await area.preview('file:' + entry.archive, subject)
+    assert.equal(review.manifest.id, entry.id)
+    assert.equal((await area.install(review.preview, subject)).status, 'selected')
+    installed++
+    if (installed % 250 === 0 && installed < input.entries.length) await new Promise(resolve => setTimeout(resolve, 305_000))
+  }
+  const installMs = performance.now() - installStart
+  const running = await area.list()
+  assert.equal(running.length, input.count)
+  assert.equal(running.filter(entry => entry.status === 'running').length, input.count)
+  // every plugin was invoked zero times so far: close and start again to time the catalogue start.
+  await close(first.app)
+  const second = await open(data)
+  const startListFrom = performance.now()
+  const startList = await second.app.area.list()
+  const startListMs = performance.now() - startListFrom
+  assert.equal(startList.length, input.count)
+  assert.equal(startList.filter(entry => entry.status === 'running').length, input.count)
+  const rssAfterStart = process.memoryUsage().rss
+  const profileStart = {
+    phase: 'zero-active-start',
+    baselineOpenMs: round(baseline.ms), baselineListMs: round(baselineListMs),
+    installedOpenMs: round(second.ms), installedListMs: round(startListMs),
+    addedOpenMs: round(second.ms - baseline.ms), addedListMs: round(startListMs - baselineListMs),
+    addedRssKiB: Math.round((rssAfterStart - baselineRss) / 1024), installed: startList.length,
+  }
+  console.log(JSON.stringify(profileStart))
+  // 3. one failed plugin among the installed 1,000: the Host marks it and the other 1,000 still work.
+  //    Pending: no archive accepted by the Kit packer makes the Host start fail (a throwing module is
+  //    refused at pack time), so this profile is recorded as pending unless a fixture is supplied.
+  let brokenRow = undefined
+  if (!brokenPath) console.log(JSON.stringify({ phase: 'failed-row', status: 'pending', reason: 'no archive accepted by the Kit packer makes the Host start fail' }))
+  if (brokenPath) {
+  const brokenReview = await second.app.area.preview('file:' + brokenPath, subject)
+  assert.equal(brokenReview.manifest.id, 'scale/broken')
+  assert.equal(brokenReview.digest, `sha256:${brokenDigest}`)
+  const brokenInstall = await second.app.area.install(brokenReview.preview, subject)
+  const afterBroken = await second.app.area.list()
+  brokenRow = afterBroken.find(entry => entry.plugin === 'scale/broken')
+  assert.ok(brokenRow, 'the failed plugin keeps its row')
+  const others = afterBroken.filter(entry => entry.plugin !== 'scale/broken')
+  assert.equal(others.length, input.count)
+  assert.equal(others.filter(entry => entry.status === 'running').length, input.count)
+  const otherEntry = input.entries.find(entry => entry.profile === 'active')
+  assert.ok(otherEntry)
+  const otherCall = await second.app.area.call(otherEntry.operation, { token: 'after-broken' }, subject)
+  assert.deepEqual(otherCall, { plugin: otherEntry.id, token: 'after-broken' })
+  console.log(JSON.stringify({ phase: 'failed-row', install: brokenInstall.status, row: brokenRow, othersRunning: input.count, otherCall: 'ok' }))
+  }
+  // 4. one update that fans out to 100 dependants.
+  const target = fanout.entries.find(entry => entry.id === 'scale/fanout-target' && entry.version === '1.0.0')
+  const targetNext = fanout.entries.find(entry => entry.id === 'scale/fanout-target' && entry.version === '2.0.0')
+  const dependants = fanout.entries.filter(entry => entry.id.startsWith('scale/fanout-d'))
+  assert.ok(target && targetNext && dependants.length === fanout.dependants)
+  const targetArea = second.app.area
+  const firstReview = await targetArea.preview('file:' + target.archive, subject)
+  assert.equal((await targetArea.install(firstReview.preview, subject)).status, 'selected')
+  for (const dependant of dependants) {
+    budget()
+    const review = await targetArea.preview('file:' + dependant.archive, subject)
+    assert.equal(review.manifest.id, dependant.id)
+    assert.equal((await targetArea.install(review.preview, subject)).status, 'selected')
+  }
+  const beforeUpdate = await targetArea.list()
+  assert.equal(beforeUpdate.filter(entry => entry.status === 'running').length, input.count + 1 + dependants.length)
+  const call1 = await targetArea.call('scale/fanout-target/ping', { token: 'before' }, subject)
+  assert.deepEqual(call1, { plugin: 'scale/fanout-target', token: 'before', checks: 0 })
+  const impact = (await targetArea.relations()).impact('scale/fanout-target')
+  assert.ok(Array.isArray(impact.items), 'impact answers a list')
+  const impacted = impact.items.filter(item => item.plugin.startsWith('scale/fanout-d')).length
+  const previewFrom = performance.now()
+  const nextReview = await targetArea.preview('file:' + targetNext.archive, subject)
+  const previewMs = performance.now() - previewFrom
+  assert.ok(nextReview.update !== undefined, 'same id archive must offer an update')
+  const updateFrom = performance.now()
+  const updated = await targetArea.update(nextReview.preview, subject)
+  const updateMs = performance.now() - updateFrom
+  assert.equal(updated.status, 'selected')
+  const afterUpdate = await targetArea.list()
+  const targetRow = afterUpdate.find(entry => entry.plugin === 'scale/fanout-target')
+  assert.equal(targetRow.version, '2.0.0'); assert.equal(targetRow.status, 'running')
+  const dependantRows = afterUpdate.filter(entry => entry.plugin.startsWith('scale/fanout-d'))
+  assert.equal(dependantRows.length, dependants.length)
+  assert.equal(dependantRows.filter(entry => entry.status === 'running').length, dependants.length)
+  assert.equal(afterUpdate.filter(entry => entry.status === 'running').length, input.count + 1 + dependants.length)
+  const call2 = await targetArea.call('scale/fanout-target/ping', { token: 'after' }, subject)
+  assert.deepEqual(call2, { plugin: 'scale/fanout-target', token: 'after', checks: 2 })
+  console.log(JSON.stringify({
+    phase: 'update-fanout', dependants: dependants.length, impact: impacted, impactItems: impact.items.length,
+    previewMs: round(previewMs), updateMs: round(updateMs), version: targetRow.version,
+    dependantsRunning: dependants.length, callBefore: call1.checks, callAfter: call2.checks,
+  }))
+  await close(second.app)
+  console.log(JSON.stringify({ status: 'passed', classification: 'synthetic-installed-scale-profiles', installMs: Math.round(installMs), addedOpenMs: profileStart.addedOpenMs, addedRssKiB: profileStart.addedRssKiB, failedRow: brokenRow?.status ?? 'pending', fanout: { dependants: dependants.length, previewMs: round(previewMs), updateMs: round(updateMs) }, node: process.version, data }))
+})
