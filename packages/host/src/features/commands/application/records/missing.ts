@@ -1,6 +1,6 @@
 import type { Manifest, ManifestContribution } from "@extension-foundation/core"
 import { satisfies } from "semver"
-import { unmetNeeds } from "../../access/index.ts"
+import { unmetNeeds } from "@extension-foundation/core"
 
 export interface Absent {
   readonly kind: "plugin" | "capability"

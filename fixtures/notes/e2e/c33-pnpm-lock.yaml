@@ -6,9 +6,9 @@ settings:
 
 overrides:
   '@extension-foundation/core': file:../input/ef-core.tgz
-  '@get-modular/assembly': file:../input/gm-node-assembly.tgz
-  '@get-modular/core': file:../input/gm-node-core.tgz
-  '@get-modular/resources': file:../input/gm-node-resources.tgz
+  '@get-modular/assembly': file:../input/get-modular-assembly-0.9.0.tgz
+  '@get-modular/core': file:../input/get-modular-core-0.9.0.tgz
+  '@get-modular/resources': file:../input/get-modular-resources-0.3.0.tgz
 
 patchedDependencies:
   '@mikro-orm/core@7.2.14': 2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9
@@ -27,14 +27,14 @@ importers:
         specifier: file:../input/ef-host.tgz
         version: file:../input/ef-host.tgz(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@get-modular/assembly':
-        specifier: file:../input/gm-node-assembly.tgz
-        version: file:../input/gm-node-assembly.tgz
+        specifier: file:../input/get-modular-assembly-0.9.0.tgz
+        version: file:../input/get-modular-assembly-0.9.0.tgz
       '@get-modular/core':
-        specifier: file:../input/gm-node-core.tgz
-        version: file:../input/gm-node-core.tgz
+        specifier: file:../input/get-modular-core-0.9.0.tgz
+        version: file:../input/get-modular-core-0.9.0.tgz
       '@get-modular/resources':
-        specifier: file:../input/gm-node-resources.tgz
-        version: file:../input/gm-node-resources.tgz
+        specifier: file:../input/get-modular-resources-0.3.0.tgz
+        version: file:../input/get-modular-resources-0.3.0.tgz
       '@mikro-orm/core':
         specifier: 7.2.14
         version: 7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)
@@ -117,13 +117,13 @@ packages:
       react-dom:
         optional: true
 
-  '@get-modular/assembly@file:../input/gm-node-assembly.tgz':
-    resolution: {integrity: sha512-3dq868SKXiqYaetCzMHg43Z9VNUFeo1ozLv54vX4qi8eQDbf62KdLJ4bTZicZHlm2bkQQUC6qliiF+JZSOAWFA==, tarball: file:../input/gm-node-assembly.tgz}
+  '@get-modular/assembly@file:../input/get-modular-assembly-0.9.0.tgz':
+    resolution: {integrity: sha512-vIaBWlv6rObP0ozb0uWXhXWA762UNnw7FqQfa/1xSQgXm7quNi8mj1dtHReg9Zdm4zMLaPtLUQlspPIRI/PdLQ==, tarball: file:../input/get-modular-assembly-0.9.0.tgz}
     version: 0.9.0
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
-  '@get-modular/core@file:../input/gm-node-core.tgz':
-    resolution: {integrity: sha512-h2vQBCjA8qq9cg0NutO7+Yr5XCeV+8g7FV9x2NuCKasqwkazJVqZ5naw0PcywqUmxkCXenrygXCHIlkyFCN7pA==, tarball: file:../input/gm-node-core.tgz}
+  '@get-modular/core@file:../input/get-modular-core-0.9.0.tgz':
+    resolution: {integrity: sha512-H9ADTIknO5rxSoHrnXQJQiMLYYaterEW/qq+1YO3t8G8V9s0l/AoYM74nUwaCvbKekfyMJ0jCnacbgKsBoPViQ==, tarball: file:../input/get-modular-core-0.9.0.tgz}
     version: 0.9.0
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
@@ -147,8 +147,8 @@ packages:
     peerDependencies:
       '@get-modular/resources': ^0.3.0
 
-  '@get-modular/resources@file:../input/gm-node-resources.tgz':
-    resolution: {integrity: sha512-+iYMhlWc+BdghulCrjQDyEZKwLam2lCM9/fMOiiLq6zVNlI7AYKUx/Rw0c14Xqx8oeTkbEp7dccdp0RJniD1vA==, tarball: file:../input/gm-node-resources.tgz}
+  '@get-modular/resources@file:../input/get-modular-resources-0.3.0.tgz':
+    resolution: {integrity: sha512-uqPnA5gdxy26c6HGxWA63UTRHSPaZLSXajP3GA88pFsshf/DEakFWqlX4kbbyTL//ZiioKW6hIh21AGn5tlxsw==, tarball: file:../input/get-modular-resources-0.3.0.tgz}
     version: 0.3.0
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
 
@@ -510,13 +510,13 @@ snapshots:
   '@extension-foundation/host@file:../input/ef-host.tgz(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@extension-foundation/core': file:../input/ef-core.tgz(react@19.3.1)
-      '@get-modular/assembly': file:../input/gm-node-assembly.tgz
-      '@get-modular/core': file:../input/gm-node-core.tgz
-      '@get-modular/effect': 0.4.0(@get-modular/assembly@file:../input/gm-node-assembly.tgz)(@get-modular/core@file:../input/gm-node-core.tgz)(effect@4.2.2)
-      '@get-modular/observation': 0.3.0(@get-modular/resources@file:../input/gm-node-resources.tgz)
-      '@get-modular/resources': file:../input/gm-node-resources.tgz
+      '@get-modular/assembly': file:../input/get-modular-assembly-0.9.0.tgz
+      '@get-modular/core': file:../input/get-modular-core-0.9.0.tgz
+      '@get-modular/effect': 0.4.0(@get-modular/assembly@file:../input/get-modular-assembly-0.9.0.tgz)(@get-modular/core@file:../input/get-modular-core-0.9.0.tgz)(effect@4.2.2)
+      '@get-modular/observation': 0.3.0(@get-modular/resources@file:../input/get-modular-resources-0.3.0.tgz)
+      '@get-modular/resources': file:../input/get-modular-resources-0.3.0.tgz
       effect: 4.2.2
-      live-module-updates: 0.6.0(@get-modular/resources@file:../input/gm-node-resources.tgz)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9))
+      live-module-updates: 0.6.0(@get-modular/resources@file:../input/get-modular-resources-0.3.0.tgz)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9))
       semver: 7.8.5
       tar: 8.2.1
       typebox: 1.4.12
@@ -528,23 +528,23 @@ snapshots:
       - '@mikro-orm/core'
       - '@mikro-orm/postgresql'
 
-  '@get-modular/assembly@file:../input/gm-node-assembly.tgz':
+  '@get-modular/assembly@file:../input/get-modular-assembly-0.9.0.tgz':
     dependencies:
-      '@get-modular/core': file:../input/gm-node-core.tgz
+      '@get-modular/core': file:../input/get-modular-core-0.9.0.tgz
 
-  '@get-modular/core@file:../input/gm-node-core.tgz': {}
+  '@get-modular/core@file:../input/get-modular-core-0.9.0.tgz': {}
 
-  '@get-modular/effect@0.4.0(@get-modular/assembly@file:../input/gm-node-assembly.tgz)(@get-modular/core@file:../input/gm-node-core.tgz)(effect@4.2.2)':
+  '@get-modular/effect@0.4.0(@get-modular/assembly@file:../input/get-modular-assembly-0.9.0.tgz)(@get-modular/core@file:../input/get-modular-core-0.9.0.tgz)(effect@4.2.2)':
     dependencies:
-      '@get-modular/assembly': file:../input/gm-node-assembly.tgz
-      '@get-modular/core': file:../input/gm-node-core.tgz
+      '@get-modular/assembly': file:../input/get-modular-assembly-0.9.0.tgz
+      '@get-modular/core': file:../input/get-modular-core-0.9.0.tgz
       effect: 4.2.2
 
-  '@get-modular/observation@0.3.0(@get-modular/resources@file:../input/gm-node-resources.tgz)':
+  '@get-modular/observation@0.3.0(@get-modular/resources@file:../input/get-modular-resources-0.3.0.tgz)':
     dependencies:
-      '@get-modular/resources': file:../input/gm-node-resources.tgz
+      '@get-modular/resources': file:../input/get-modular-resources-0.3.0.tgz
 
-  '@get-modular/resources@file:../input/gm-node-resources.tgz': {}
+  '@get-modular/resources@file:../input/get-modular-resources-0.3.0.tgz': {}
 
   '@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)': {}
 
@@ -727,9 +727,9 @@ snapshots:
 
   kysely@0.29.9: {}
 
-  live-module-updates@0.6.0(@get-modular/resources@file:../input/gm-node-resources.tgz)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)):
+  live-module-updates@0.6.0(@get-modular/resources@file:../input/get-modular-resources-0.3.0.tgz)(@mikro-orm/core@7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)):
     optionalDependencies:
-      '@get-modular/resources': file:../input/gm-node-resources.tgz
+      '@get-modular/resources': file:../input/get-modular-resources-0.3.0.tgz
       '@mikro-orm/core': 7.2.14(patch_hash=2c757bc6d362bbd8a83bd698f234f2e61db8f8ef35ea72aec7148b135f7078e9)
 
   lru-cache@11.6.9: {}

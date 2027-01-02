@@ -6,7 +6,7 @@ import type { Json } from "@extension-foundation/core"
 import type { AuthorizedItem, NestedItem, ResolvedSource, ViewOpen } from "../contracts/view.ts"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { AreaState } from "../application/records/area-state.ts"
-import { withheldOf } from "../domain/missing.ts"
+import { withheldOf } from "../application/records/missing.ts"
 import { resolveSource } from "../application/records/view-source.ts"
 import type { Wired } from "./wiring.ts"
 

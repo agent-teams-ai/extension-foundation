@@ -5,7 +5,13 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, s
   from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { applicationCapabilities } from "../src/app.ts";
+import { contributionsForBinding, createPointContribution, matchPointContributions,
+  type MatchedPointContribution, type OwnerExtensionPoint } from "@extension-foundation/core";
+import { openHost } from "@extension-foundation/host";
+import { createMemorySecrets } from "@extension-foundation/host/testing";
+import { applicationCapabilities, applicationRights } from "../src/app.ts";
+import { pluginHistory } from "../src/db/history.ts";
+import { pluginFiles } from "../src/db/plugin-files.ts";
 import { notesIn } from "../src/db/notes.ts";
 import { closeDatabase, openDatabase } from "../src/db/orm.ts";
 import { pluginStorage } from "../src/db/plugin-storage.ts";
@@ -28,6 +34,10 @@ const call = (title: string): Request =>
 const items = (place: string): Request => request("items", { place });
 
 interface Item { readonly id: string; readonly contribution: string; readonly fields: { readonly title?: string } }
+interface NoteRow extends CreatedTask {
+  readonly project: string;
+  readonly text: string;
+}
 interface View {
   readonly plugin: string;
   readonly revision: number;
@@ -73,6 +83,219 @@ test("the application capabilities answer from the project list and store issues
     await closeDatabase(orm);
   }
 }));
+
+const projectTabs = {
+  id: "acme/projects/tabs", revision: 1, contracts: [{
+    id: "test/project-tab", revision: 2, operation: "add",
+    validate: (value: unknown): value is { readonly label: string } =>
+      typeof value === "object" && value !== null && "label" in value && typeof value.label === "string",
+  }, {
+    id: "test/project-tab-observation", revision: 1, operation: "observe",
+    validate: (value: unknown): value is null => value === null,
+  }],
+} as const satisfies OwnerExtensionPoint<unknown>;
+
+interface CreatedTask { readonly id: string; readonly title: string }
+interface ProjectTabCommand {
+  readonly createTask: (title: string) => Promise<CreatedTask>;
+}
+
+function bindProjectTab(
+  row: Extract<MatchedPointContribution<typeof projectTabs>, { readonly operation: "add" }>,
+  port: ProjectTabCommand,
+) {
+  return { row, activate: port.createTask };
+}
+
+function acceptProjectTabs(input: unknown, port: ProjectTabCommand) {
+  const admission = matchPointContributions(input, [projectTabs]);
+  if (!admission.ok) return admission;
+  const selected = contributionsForBinding(admission.selected, projectTabs, projectTabs.contracts[0]);
+  return { ok: true as const, tabs: selected.map((row) => bindProjectTab(row, port)) };
+}
+
+test("an admitted TEST tab uses a Notes port while the Host reorders installed plugins", { timeout: 15_000 }, (t) =>
+  withData(async data => {
+    const actor = { kind: "person", id: "local" } as const;
+    const orm = await openDatabase(data);
+    try {
+      const notes = notesIn(orm);
+      const entered = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      t.signal.addEventListener("abort", () => release.resolve(), { once: true });
+      const host = await openHost({
+        storage: pluginStorage(orm), files: pluginFiles(data, orm), history: pluginHistory(orm),
+        capabilities: applicationCapabilities({ ...notes, async add(note) {
+          entered.resolve();
+          await release.promise;
+          return notes.add(note);
+        } }),
+        rights: applicationRights(actor.id), secrets: createMemorySecrets(),
+      });
+      try {
+        const area = await host.area("notes");
+        for (const plugin of ["acme/projects", "bob/history"]) {
+          const preview = await area.preview("file:" + archiveOf(plugin), actor);
+          await area.install(preview.preview, actor);
+        }
+
+        const [tab] = projectTabs.contracts;
+        const row = createPointContribution(projectTabs, tab, { id: "bob/history/tab", payload: { label: "History" } });
+        let portCalls = 0;
+        const port: ProjectTabCommand = {
+          createTask: async (title) => {
+            portCalls += 1;
+            const written = await area.call(createTask, { projectId: "p1", title }, actor);
+            assert.ok(written !== null && typeof written === "object" && "id" in written && typeof written.id === "string");
+            assert.ok("title" in written && typeof written.title === "string");
+            return { id: written.id, title: written.title };
+          },
+        };
+        const crossed = acceptProjectTabs([{ ...row, operation: "observe" }], port);
+        assert.ok(!crossed.ok);
+        assert.equal(crossed.reason, "unsupported-operation-contract");
+        assert.deepEqual(acceptProjectTabs([row, row], port), { ok: false, reason: "duplicate-contribution-identity" });
+        assert.equal(portCalls, 0);
+        assert.deepEqual(await notes.list(), []);
+
+        const matched = acceptProjectTabs([row], port);
+        assert.ok(matched.ok);
+        const [bound] = matched.tabs;
+        assert.ok(bound);
+        assert.deepEqual(bound.row, {
+          schemaVersion: 2, id: "bob/history/tab", required: true, operation: "add",
+          extensionPoint: { id: "acme/projects/tabs", revision: 1 },
+          contract: { id: "test/project-tab", revision: 2 },
+          payload: { label: "History" },
+        });
+        await assert.rejects(bound.activate("abcd"), { code: "denied", retry: "after-grant" });
+        assert.deepEqual(await notes.list(), []);
+        await area.allow("acme/projects", [{ contribution: "acme/projects/main", target: "app/issues.create",
+          object: "every", lasts: "always" }], actor);
+
+        const original = area.items("acme/projects/tabs");
+        const reordered = ["bob/history/tab", "acme/projects/overview"];
+        await assert.rejects(area.order("acme/projects/tabs", reordered, { kind: "person", id: "other" }),
+          { code: "not-allowed" });
+        assert.deepEqual(area.items("acme/projects/tabs"), original);
+
+        const pending = bound.activate("abcd");
+        try {
+          await Promise.race([entered.promise, pending.then(() => assert.fail("Notes write was not held"))]);
+          await area.order("acme/projects/tabs", reordered, actor);
+          assert.deepEqual(area.items("acme/projects/tabs").map((item) => item.id), reordered);
+          assert.deepEqual(original.map((item) => item.id), ["acme/projects/overview", "bob/history/tab"]);
+          assert.deepEqual(await notes.list(), []);
+        } finally {
+          release.resolve();
+          await pending;
+        }
+        const written = await pending;
+        assert.equal(portCalls, 2);
+        assert.deepEqual(written, { id: written.id, title: "abcd" });
+        assert.deepEqual(await notes.list(), [{ id: written.id, project: "p1", title: "abcd", text: "" }]);
+      } finally {
+        assert.deepEqual(await host.close(), { complete: true, settled: true, debts: [] });
+      }
+    } finally {
+      await orm.close();
+    }
+  }));
+
+test("the installed History tab crosses static disable and re-enable without admitting Projects authority", { timeout: 15_000 },
+  () => withData(async (data) => {
+    const actor = { kind: "person", id: "local" } as const;
+    const orm = await openDatabase(data);
+    try {
+      const notes = notesIn(orm);
+      const product = applicationCapabilities(notes);
+      let capabilityCalls = 0;
+      const host = await openHost({
+        storage: pluginStorage(orm), files: pluginFiles(data, orm), history: pluginHistory(orm),
+        capabilities: { ...product, async run(target, input, origin) {
+          capabilityCalls += 1;
+          return product.run(target, input, origin);
+        } },
+        rights: applicationRights(actor.id), secrets: createMemorySecrets(),
+      });
+      try {
+        const area = await host.area("notes");
+        for (const plugin of ["acme/projects", "bob/history"]) {
+          const preview = await area.preview("file:" + archiveOf(plugin), actor);
+          await area.install(preview.preview, actor);
+        }
+
+        const [tab] = projectTabs.contracts;
+        const row = createPointContribution(projectTabs, tab, { id: "bob/history/tab", payload: { label: "History" } });
+        let activations = 0;
+        const notesPort: ProjectTabCommand = {
+          async createTask(title) {
+            activations += 1;
+            const written = await area.call(createTask, { projectId: "p1", title }, actor);
+            assert.ok(written && typeof written === "object" && "id" in written && typeof written.id === "string");
+            assert.ok("title" in written && typeof written.title === "string");
+            return { id: written.id, title: written.title };
+          },
+        };
+        for (const [carrier, reason] of [
+          [{ ...row, contract: { ...row.contract, revision: row.contract.revision + 1 } }, "unsupported-required-revision"],
+          [{ ...row, contract: { ...row.contract, id: "test/undeclared-project-tab" } }, "unknown-required-contract"],
+          [{ ...row, operation: "observe" }, "unsupported-operation-contract"],
+        ] as const) {
+          const result = acceptProjectTabs([carrier], notesPort);
+          assert.ok(!result.ok);
+          assert.equal(result.reason, reason);
+        }
+        const admitted = acceptProjectTabs([row], notesPort);
+        assert.ok(admitted.ok);
+        const snapshot = admitted.tabs[0]?.row;
+        assert.ok(snapshot && Object.isFrozen(snapshot));
+        assert.equal(snapshot.id, "bob/history/tab");
+        assert.equal(activations, 0);
+
+        for (const [operation, input] of [
+          ["example/projects/rename", { projectId: "P7", name: "Парус", expectedRevision: 4 }],
+          ["example/projects/history", { projectId: "P7" }],
+        ] as const) {
+          await assert.rejects(area.call(operation, input, actor), { code: "unavailable", retry: "never" });
+        }
+        assert.equal(capabilityCalls, 0);
+        assert.deepEqual(await notes.list(), []);
+
+        const visible = () => area.items(projectTabs.id).map(({ id }) => id);
+        const status = async () => {
+          const bob = (await area.list()).find(({ plugin }) => plugin === "bob/history");
+          assert.ok(bob);
+          return bob;
+        };
+        assert.deepEqual(visible(), ["acme/projects/overview", "bob/history/tab"]);
+        const before = await status();
+        await area.disable(before.plugin, before.revision, actor);
+        assert.equal((await status()).status, "disabled");
+        assert.deepEqual(visible(), ["acme/projects/overview"]);
+        await assert.rejects(area.enable(before.plugin, before.revision, actor), { code: "revision-changed" });
+        assert.deepEqual(await notes.list(), []);
+
+        await area.allow("acme/projects", [{
+          contribution: "acme/projects/main", target: "app/issues.create",
+          object: { type: "app/project", id: ["p1"] }, lasts: "always",
+        }], actor);
+        const kept = await notesPort.createTask("while History was disabled");
+        const disabled = await status();
+        await area.enable(disabled.plugin, disabled.revision, actor);
+        assert.equal((await status()).status, "running");
+        assert.deepEqual(visible(), ["acme/projects/overview", "bob/history/tab"]);
+        assert.deepEqual(await notes.list(), [{ ...kept, project: "p1", text: "" }]);
+        assert.equal(activations, 1);
+        assert.equal(capabilityCalls, 1);
+        assert.equal(snapshot.id, "bob/history/tab");
+      } finally {
+        assert.deepEqual(await host.close(), { complete: true, settled: true, debts: [] });
+      }
+    } finally {
+      await orm.close();
+    }
+  }));
 
 test("scenario 1: a note is still there in a new process", () => withData(data => {
   const added = { project: "p1", title: "abc", text: "body" };
@@ -168,9 +391,10 @@ async function scenarioThree(data: string): Promise<readonly Reply[]> {
       call("abcd"), request("note.list")]) {
       replies.push(await sendReviewed(app, one));
     }
-    const closed = result<{ complete: boolean; settled: boolean }>(await app.send(request("close")));
+    const closed = result<{ complete: boolean; settled: boolean; debts: readonly unknown[] }>(await app.send(request("close")));
     assert.equal(closed.complete, true);
     assert.equal(closed.settled, true);
+    assert.deepEqual(closed.debts, []);
   } finally { await app.end(); }
   // BEGIN EXCLUSIVE remains enforced: the read gets its own profile only after
   // the Node Host exits, never alongside a live writer or by bypassing its lock.
@@ -184,42 +408,79 @@ test("scenario 3: the chain changes, checks, wraps, replaces and observes", () =
   assert.match(refused?.error?.message ?? "", /The title is too long/u);
   assert.deepEqual(refused?.error?.detail,
     { reason: "refused", refusals: [{ contribution: "carol/rules/title", text: "The title is too long" }] });
-  const { title } = result<{ id: string; title: string }>(first);
+  const { id, title } = result<CreatedTask>(first);
   assert.equal(title, "[Team] abcd");
   assert.deepEqual(result<Item[]>(tabs).map(one => [one.id, one.fields.title]),
     [["acme/projects/overview", "Overview"], ["bob/history/tab", "Log"]]);
   assert.deepEqual(result<Item[]>(panels).map(one => [one.id, one.fields.title]), [["carol/rules/risk", "Risk"]]);
   result(chosen);
   assert.deepEqual(result(local), { id: "local-1", title: "[Team] abcd" });
-  assert.deepEqual(result<{ title: string }[]>(notes).map(note => note.title), ["[Team] abcd"]);
+  assert.deepEqual(result<NoteRow[]>(notes), [{ id, project: "p1", title: "[Team] abcd", text: "" }]);
   assert.equal(await lastTask(data), "local-1");
 }));
 
 test("scenario 4: a new process has the same state, choice and flags", () => withData(async data => {
-  await scenarioThree(data);
-  const [state] = session(data, request("state"));
+  const [, first] = (await scenarioThree(data)).slice(pluginIds.length + grants.length);
+  const { id } = result<CreatedTask>(first);
+  // Read before the next call, which writes the same observation again.
+  assert.equal(await lastTask(data), "local-1");
+  const [state, persisted, answer, after, closed] = session(data, request("state"), request("note.list"),
+    call("abcd"), request("note.list"), request("close"));
   assert.deepEqual(result<View[]>(state).map(view => [view.plugin, view.enabled, view.status]),
     pluginIds.map(plugin => [plugin, true, "running"]));
-  // Read before the next call, which writes the same value again.
-  assert.equal(await lastTask(data), "local-1");
-  const [answer] = session(data, call("abcd"));
+  const saved = [{ id, project: "p1", title: "[Team] abcd", text: "" }];
+  assert.deepEqual(result<NoteRow[]>(persisted), saved);
   assert.deepEqual(result(answer), { id: "local-1", title: "[Team] abcd" });
+  assert.deepEqual(result<NoteRow[]>(after), saved);
+  assert.deepEqual(result(closed), { complete: true, settled: true, debts: [] });
 }));
 
-test("scenario 5: disabling the middle plugin switches off exactly its dependants", () => withData(async data => {
-  const [before] = (await reviewedSession(data, ...pluginIds.map(install), request("state"))).slice(pluginIds.length);
+test("scenario 5: Projects works alone and after disabling History and its dependants", () => withData(async data => {
+  const [projectsGrant, rulesGrant] = grants;
+  assert.ok(projectsGrant && rulesGrant);
+  const [projects, allowed, onlyOverview, first, saved] = await reviewedSession(data, install("acme/projects"), projectsGrant,
+    items("acme/projects/tabs"), call("abcd"), request("note.list"));
+  result(projects);
+  result(allowed);
+  assert.deepEqual(result<Item[]>(onlyOverview).map(item => [item.id, item.fields.title]),
+    [["acme/projects/overview", "Overview"]]);
+  const { id } = result<CreatedTask>(first);
+  const original = { id, project: "p1", title: "abcd", text: "" };
+  assert.deepEqual(result(first), { id, title: "abcd" });
+  assert.deepEqual(result<NoteRow[]>(saved), [original]);
+
+  const [installedHistory, twoTabs, installedRules, rulesAllowed, before] = await reviewedSession(data, install("bob/history"),
+    items("acme/projects/tabs"), install("carol/rules"), rulesGrant, request("state"));
+  result(installedHistory);
+  result(installedRules);
+  result(rulesAllowed);
+  assert.deepEqual(result<Item[]>(twoTabs).map(item => [item.id, item.fields.title]),
+    [["acme/projects/overview", "Overview"], ["bob/history/tab", "History"]]);
   const history = result<View[]>(before).find(view => view.plugin === "bob/history");
-  assert.ok(history !== undefined);
-  const [, state, tabs] = session(data, request("disable", { plugin: history.plugin, revision: history.revision }),
-    request("state"), items("acme/projects/tabs"));
+  assert.ok(history);
+  const [disabled, stale, state, tabs, next, after] = session(data,
+    request("disable", { plugin: history.plugin, revision: history.revision }),
+    request("enable", { plugin: history.plugin, revision: history.revision }),
+    request("state"), items("acme/projects/tabs"), call("after-history"), request("note.list"));
+  result(disabled);
+  assert.equal(stale?.ok, false);
+  assert.equal(stale.error?.code, "revision-changed");
   const views = result<View[]>(state);
   const because = { reason: "disabled", plugin: "bob/history" };
   assert.deepEqual(views.map(view => [view.plugin, view.status, view.because]), [
     ["acme/projects", "running", undefined], ["bob/history", "disabled", because], ["carol/rules", "waiting", because],
   ]);
   assert.deepEqual(result<Item[]>(tabs).map(one => one.id), ["acme/projects/overview"]);
-  const revision = views.find(view => view.plugin === "bob/history")?.revision;
-  const [, again] = session(data, request("enable", { plugin: "bob/history", revision }), request("state"));
+  const nextTask = result<CreatedTask>(next);
+  assert.equal(nextTask.title, "after-history");
+  assert.notEqual(nextTask.id, id);
+  assert.deepEqual(result<NoteRow[]>(after).toSorted((a, b) => a.title.localeCompare(b.title)),
+    [original, { id: nextTask.id, project: "p1", title: "after-history", text: "" }]);
+
+  const current = views.find(view => view.plugin === history.plugin);
+  assert.ok(current);
+  const [enabled, again] = session(data, request("enable", { plugin: current.plugin, revision: current.revision }), request("state"));
+  result(enabled);
   assert.deepEqual(result<View[]>(again).map(view => view.status), ["running", "running", "running"]);
 }));
 

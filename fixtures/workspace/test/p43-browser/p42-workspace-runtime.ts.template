@@ -1,0 +1,116 @@
+/** TEST transport for one already-running Workspace. Supervisor owns the browser
+ * context. Loader boot, child opening and session custody come from the shared
+ * browser bridge; Workspace keeps only its own policy and asset wiring. */
+import { createHash } from 'node:crypto'
+import { constants } from 'node:fs'
+import { open, realpath } from 'node:fs/promises'
+import { dirname, isAbsolute, join } from 'node:path'
+import type { Host, PluginFiles, Subject } from '@extension-foundation/host'
+import { testAssetOwner } from './e2e/asset-owner.ts'
+import { workspaceP42Binding, type WorkspaceChildDriver } from './p42-workspace-binding.ts'
+import type { WorkspaceData } from './workspace/application-data.ts'
+
+const BRIDGE = 'a61a057050d446d4ba1b7828df347e6f75ee73d945c0a202015f2432997045f7'
+const bad = () => new Error('workspace-p42-unavailable')
+const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object'
+type Owner = { readonly close: () => Promise<void> }
+interface Transport {
+  readonly origin: string; readonly cookieName: string; readonly sessions: readonly { readonly value: string }[]
+  readonly held: Promise<void>; readonly releaseHeld: () => void; readonly retainedCopies: () => readonly number[]
+  readonly custodySnapshots: () => readonly { readonly closed: boolean; readonly reservedBytes: number; readonly reservations: number }[]
+  readonly deliverySettled: (index: number) => Promise<void>; readonly retireContext: (index: number) => Promise<void>; readonly close: () => Promise<void>
+}
+interface Bridge {
+  readonly bootP42Loader: (app: string, loader: string) => Promise<{ readonly load: (input: unknown) => Promise<{ readonly openP42App: (binding: unknown, bundles: unknown) => Promise<unknown>; readonly bundles: unknown }> }>
+  readonly openChildDriver: (input: { readonly app: string; readonly host: string; readonly testing: string }) => Promise<WorkspaceChildDriver>
+  readonly ownedRoot: (app: string, root: string) => Promise<string>
+  readonly assertTransport: (app: string, value: unknown) => Transport
+  readonly createBrowserGate: (input: {
+    readonly app: string; readonly sessionPath: string
+    readonly beforeRetire?: (transport: Transport, bounded: (work: Promise<void>, reason: string) => Promise<void>) => Promise<void>
+    readonly beforeTransportClose?: () => Promise<void>
+    readonly afterTransportClose?: () => Promise<void>
+  }) => {
+    readonly onRetired: (listener: () => void) => () => void
+    readonly publish: (session: unknown) => Promise<string>
+    readonly remove: () => Promise<void>
+    readonly release: (transport: Transport) => Promise<void>
+    readonly retire: (transport: Transport) => Promise<void>
+    readonly close: (transport: Transport) => Promise<void>
+  }
+}
+/** Load the shared browser bridge from its pinned sibling bytes. */
+async function loadBridge(loaderPath: string): Promise<Bridge> {
+  if (!isAbsolute(loaderPath)) throw bad()
+  const path = join(dirname(loaderPath), 'paired-app-bridge.mjs')
+  if (await realpath(path) !== path) throw bad()
+  const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
+  try {
+    const info = await file.stat()
+    if (!info.isFile() || info.uid !== process.getuid?.() || (info.mode & 0o022) !== 0 || info.size <= 0 || info.size > 1024 * 1024) throw bad()
+    const bytes = Buffer.alloc(info.size)
+    let offset = 0
+    while (offset < bytes.length) {
+      const result = await file.read(bytes, offset, bytes.length - offset, offset)
+      if (result.bytesRead === 0) throw bad()
+      offset += result.bytesRead
+    }
+    if (createHash('sha256').update(bytes).digest('hex') !== BRIDGE) throw bad()
+    const loaded: unknown = await import('data:text/javascript;base64,' + bytes.toString('base64'))
+    if (!record(loaded) || typeof loaded['bootP42Loader'] !== 'function' || typeof loaded['openChildDriver'] !== 'function' ||
+        typeof loaded['ownedRoot'] !== 'function' || typeof loaded['assertTransport'] !== 'function' ||
+        typeof loaded['createBrowserGate'] !== 'function') throw bad()
+    return loaded as unknown as Bridge
+  } finally { await file.close() }
+}
+
+/** TEST transport for one already-running Workspace. Supervisor owns browser context. */
+export async function openWorkspaceBrowser(options: { readonly host: Pick<Host, 'area'>; readonly data: WorkspaceData;
+  readonly files: Pick<PluginFiles, 'read'>; readonly subject: Subject; readonly root: string; readonly runner: string; readonly loader: string;
+  readonly bundleDir: string; readonly scriptHash: string; readonly frameHash: string; readonly retainTransport: (owner: Owner) => void }) {
+  const bridge = await loadBridge(options.loader)
+  const root = await bridge.ownedRoot('workspace-p42', options.root)
+  const loader = await bridge.bootP42Loader('workspace-p42', options.loader)
+  const loaded = await loader.load({ runner: options.runner, bundles: options.bundleDir, scriptHash: options.scriptHash, frameHash: options.frameHash })
+  const owner = testAssetOwner({ files: options.files, maxBytes: 64 * 1024 * 1024, maxReads: 2, writerFrameBytes: 1024 * 1024 })
+  let retained: Owner | undefined
+  let binding: { close(): void } | undefined
+  const gate = bridge.createBrowserGate({ app: 'workspace-p42', sessionPath: join(root, 'workspace-browser-session.json'),
+    beforeRetire: async (transport, bounded) => {
+      await bounded(transport.deliverySettled(0), 'workspace-p42-delivery-timeout')
+      const live = transport.custodySnapshots()[0]
+      if (!live || live.reservedBytes <= 0 || live.reservations <= 0) throw new Error('workspace-p42-live-custody-missing')
+    },
+    beforeTransportClose: async () => { await retained!.close() },
+    afterTransportClose: async () => {
+      if (owner.usage().active !== 0 || owner.usage().bytes !== 0) throw new Error('workspace-p42-assets-unsettled')
+      binding!.close()
+    },
+  })
+  const driver = await bridge.openChildDriver({ app: 'workspace-p42',
+    host: import.meta.resolve('@extension-foundation/host'), testing: import.meta.resolve('@extension-foundation/host/testing') })
+  const composed = await workspaceP42Binding({ host: options.host, areaId: 'org-a', projectId: 'P7', subject: options.subject,
+    data: options.data, assets: () => owner.forAttachment(gate.onRetired), driver })
+  binding = composed
+  try {
+    const result: unknown = await loaded.openP42App({ ...composed, retainTransport: (handle: Owner) => {
+      if (retained !== undefined || !handle || typeof handle.close !== 'function') throw bad()
+      retained = handle; options.retainTransport(handle)
+    } }, loaded.bundles)
+    if (retained === undefined) throw bad()
+    const transport = bridge.assertTransport('workspace-p42', result)
+    const session = transport.sessions[0]
+    if (!session || !/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(transport.origin) || transport.cookieName !== 'i8b_test' || !/^[a-f0-9]{64}$/.test(session.value)) throw bad()
+    const sessionPath = await gate.publish({ origin: transport.origin, cookieName: transport.cookieName, cookieValue: session.value })
+    return Object.freeze({ sessionPath,
+      release: () => gate.release(transport),
+      retire: () => gate.retire(transport),
+      close: () => gate.close(transport),
+    })
+  } catch (error) {
+    if (retained === undefined) throw new AggregateError([error], 'workspace-p42-startup-owner-missing')
+    try { await retained.close(); await gate.remove(); composed.close() }
+    catch (cleanup) { throw new AggregateError([error, cleanup], 'workspace-p42-startup-unsettled') }
+    throw error
+  }
+}

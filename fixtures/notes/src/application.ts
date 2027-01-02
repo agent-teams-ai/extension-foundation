@@ -1,5 +1,5 @@
 import { openHost, PluginFileUnavailable } from "@extension-foundation/host";
-import type { Area, Capabilities, CleanupReport, PluginFiles } from "@extension-foundation/host";
+import type { Area, Capabilities, CleanupReport, PluginFiles, Rights } from "@extension-foundation/host";
 import type { Json } from "@extension-foundation/core";
 import { noteSaved } from "@notes/app-contract";
 import { applicationCapabilities, applicationRights } from "./app.ts";
@@ -64,6 +64,8 @@ async function releaseAfterFailure(orm: Awaited<ReturnType<typeof openDatabase>>
 export async function openApplication(directory: string, options: {
   readonly connections?: boolean;
   readonly borrow?: (value: TestApplicationBorrow) => void;
+  /** TEST-only: a synthetic account policy for a second subject; the app keeps its own rights. */
+  readonly rights?: (base: Rights) => Rights;
   /** Synthetic C3 owner remains borrowed and must outlive the Host's settled close. */
   readonly testProject?: {
     readonly capabilities: (base: Capabilities) => Capabilities;
@@ -106,7 +108,7 @@ export async function openApplication(directory: string, options: {
         return null;
       })),
       events: [noteSaved],
-      rights: applicationRights(local.id, change),
+      rights: (options.rights ?? ((base: Rights) => base))(applicationRights(local.id, change)),
       secrets: secretStore(orm, directory),
       network: { allow: (process.env["NOTES_ALLOW"] ?? "").split(",").filter(origin => origin !== "") },
     };

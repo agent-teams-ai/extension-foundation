@@ -17,7 +17,7 @@ export interface PageReservation {
   readonly retainUntilRealmRetired: () => void
 }
 /** Trusted fixture policy, supplied explicitly; absent in unqualified production compositions. */
-interface FixturePolicy {
+export interface FixturePolicy {
   /** Checks the exact installed source, digest and view against the fixture trust for this page lifetime.
    * The page owner closes its mounts before changing that trust; client source authority stays live. */
   readonly allows: (item: ViewItem, view: number) => boolean

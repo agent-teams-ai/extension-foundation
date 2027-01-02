@@ -1,0 +1,320 @@
+// P4.1 partial TEST: real installed Bob/GM through W1. No History Field or 3-renderer claim.
+// Copy into the already-installed C3 TEST app, alongside src/, gm/ and e2e/.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
+import test from 'node:test'
+import { build } from 'esbuild'
+import { chromium, firefox, webkit } from 'playwright'
+import { assemblyFor } from '@get-modular/assembly'
+import { describeCapability } from '@extension-foundation/core'
+import type { Capabilities, Subject } from '@extension-foundation/host'
+import { projectTabs } from '@acme/projects-contract'
+import { readHistoryCapability, readHistoryInput } from '@test/projects-history-contract'
+import { Compile } from 'typebox/compile'
+import { openApplication, StartupCleanupPending, StartupCleanupUnresolved, type TestApplicationBorrow } from './src/application.ts'
+import { c33TestProject } from './e2e/c33-electron-wiring.ts'
+import { testAssetOwner } from './e2e/asset-owner.ts'
+import { openI8bTransport } from './e2e/desktop-i8b-server.ts'
+import { composeProjectsBorrowed } from './gm/composition/projects-borrowed.root.ts'
+import { createProjectWriteAuthority } from './gm/features/projects/composition/write-authority.ts'
+import { ProjectSession, ProjectStore, type ProjectsCapabilities } from './gm/features/projects/composition/projects.contracts.ts'
+import { nodeProjectStoreFiles } from './gm/features/projects/adapters/outbound/store-file/node-project-store-files.ts'
+import { openFileProjectStore } from './gm/features/projects/composition/store-file-adapter.ts'
+import type { ProjectSnapshot } from './gm/features/projects/contracts/project-store.ts'
+import type { RenameInput } from './gm/features/projects/contracts/projects.ts'
+
+const app = process.env['EF_P41_APP'], input = process.env['EF_P41_INPUT']
+if (app === undefined || input === undefined) throw new Error('p41-installed-input-required')
+const engine = process.env['EF_KIT_BROWSER'] ?? 'chromium'
+if (!['chromium', 'firefox', 'webkit'].includes(engine)) throw new Error('p41-engine-invalid')
+const person = { kind: 'person', id: 'local' } as const
+const packageDigest = 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242'
+const webDigest = 'sha256:fc53bea24ad71564b54ae3bee1e311c1aa790323fa3ed61fc0b76ebb6d8ef3a5'
+const browserSource = (project: 'P7' | 'P8') => `
+import { createRoot } from 'react-dom/client'
+import { createElement } from 'react'
+import { browserTheme, createPluginClient } from '@extension-foundation/host/client'
+import { createStyleOwner } from '@extension-foundation/host/dom'
+import { PluginHost, Place } from '@extension-foundation/host/react'
+import { projectTabs } from '@acme/projects-contract'
+import { standardComponents } from './desktop/components.tsx'
+import { c33NestedPlace } from './e2e/c33-electron-wiring.ts'
+import { i8bBrowserTransport } from './e2e/desktop-i8b-transport.ts'
+import { verifiedKitMount } from './e2e/desktop-w1-verified-loader.ts'
+const budget = 1024 * 1024
+const wire = i8bBrowserTransport({ maxFrameBytes: budget, maxQueuedMessages: 16, maxQueuedBytes: 2*budget, maxBufferedBytes: 2*budget })
+const requests = [], terminals = []
+let readArmed = false, observedRead
+const transport = { open: on => {
+  const socket = wire.open({ message: text => { const frame = JSON.parse(text); if ((frame.kind === 'answer' || frame.kind === 'refused') && requests.includes(frame.id)) terminals.push({ id: frame.id, kind: frame.kind }); on.message(text) }, closed: on.closed })
+  return { send: text => { const frame = JSON.parse(text); if (frame.kind === 'ask' && frame.command === 'callFrom' && frame.args.target === 'test/projects.readHistory' && frame.args.input?.projectId === '${project}') { requests.push(frame.id); if (readArmed) { readArmed = false; observedRead = frame.id } } socket.send(text) }, close: socket.close }
+} }
+const client = createPluginClient({ transport, assets: { budgetBytes: 32*budget, maxTransfers: 1, crypto: crypto.subtle } })
+client.setOpen([{ type: 'test/project', id: ['${project}'] }])
+const theme = browserTheme(document, window)
+const root = createRoot(document.getElementById('root'))
+const errors = []
+let captured, loads = 0, disposed = 0, closed = false, held = 0
+const fixture = {
+  allows: (item, view) => !closed && item.plugin === 'bob/history' && item.contribution === 'bob/history/tab' && item.digest === '${packageDigest}' && view === 0,
+  reserve: (_part, maximum) => {
+    const charge = 32*budget
+    if (!Number.isSafeInteger(maximum) || maximum < 0 || maximum > charge || held + charge > 64*budget) return undefined
+    held += charge; let active = true, retained = false
+    return { release: () => { if (!active) return; if (retained) throw new Error('p41-realm-retained'); active = false; held -= charge }, retainUntilRealmRetired: () => { if (!active) throw new Error('p41-grant-closed'); retained = true } }
+  },
+  load: async bytes => {
+    const mount = await verifiedKitMount(bytes, { webSize: 381717, webDigest: '${webDigest}' })
+    return async (element, ctx, host) => {
+      captured = ctx; loads++
+      const dispose = await mount(element, ctx, host)
+      return () => { disposed++; if (typeof dispose === 'function') dispose() }
+    }
+  },
+}
+const nested = c33NestedPlace({ target: 'bob/history/entry-panels' })
+root.render(createElement(PluginHost, { client, theme: theme.source, components: standardComponents(client, () => errors.push('component')), special: kind => kind === 'place' ? nested : undefined,
+  page: { styles: createStyleOwner(), fixture, reportError: error => { const detail = { phase: 'mount', name: String(error?.name ?? 'unknown').slice(0, 80), message: String(error?.message ?? '').slice(0, 240) }; errors.push(detail); console.warn('p41-page-error ' + JSON.stringify(detail)) } }, failure: () => { errors.push('mount'); return null } },
+  createElement(Place, { point: projectTabs, input: { projectId: '${project}' } })))
+window.__p41 = {
+  status: () => ({ loads, disposed, errors: [...errors], captured: captured !== undefined }),
+  read: async projectId => { try { return { ok: true, value: await captured.projects.readHistory({ projectId }) } } catch (error) { return { ok: false, code: error?.code } } },
+  startHeld: () => { if (window.__held) throw new Error('held-already-started'); window.__held = captured.projects.readHistory({ projectId: '${project}' }).then(value => ({ ok: true, value }), error => ({ ok: false, code: error?.code })); },
+  waitHeld: () => window.__held,
+  armRead: () => { if (readArmed || observedRead !== undefined) throw new Error('read-observer-already-armed'); readArmed = true },
+  observedReadId: () => observedRead,
+  terminals: () => terminals,
+
+  close: () => { if (!closed) { closed = true; root.unmount(); client.close(); theme.close() } },
+}
+`
+
+test('installed Bob reads two owner histories through scoped browser openings', { timeout: 180000 }, async t => {
+  for (const [name, expected] of [['bob.plugin.tgz', 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750'], ['acme.plugin.tgz', '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453']] as const) {
+    assert.equal(createHash('sha256').update(await readFile(join(input, name))).digest('hex'), expected)
+  }
+  type FixtureProject = { seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly unknown[]; historyAfterFirst: unknown; historyAfterMissed: unknown }
+  const fixtureBytes = await readFile(join(input, 'fixture.json'))
+  assert.equal(createHash('sha256').update(fixtureBytes).digest('hex'), '80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7')
+  const fixture = JSON.parse(fixtureBytes.toString('utf8')) as { projects: readonly [FixtureProject, FixtureProject] }
+  const [p7, p8] = fixture.projects
+  const data = await mkdtemp(join(tmpdir(), 'c33-browser-history-'))
+  const lifetime = new AbortController()
+  const initial7 = new AbortController(), initial8 = new AbortController(), guest8 = new AbortController()
+  const guest = { kind: 'person', id: 'guest' } as const
+  const grants = new Map<string, { revision: number; signal: AbortSignal }>([['local:P7', { revision: 1, signal: initial7.signal }], ['local:P8', { revision: 1, signal: initial8.signal }], ['guest:P8', { revision: 1, signal: guest8.signal }]])
+  let application: Awaited<ReturnType<typeof openApplication>> | undefined
+  let store7: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
+  let store8: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
+  const transports: Awaited<ReturnType<typeof openI8bTransport>>[] = []
+  const contexts: Awaited<ReturnType<Awaited<ReturnType<typeof chromium.launch>>['newContext']>>[] = []
+  let uncertain = false, reads7 = 0, reads8 = 0, assetReads = 0
+  let startupDebt: StartupCleanupPending | StartupCleanupUnresolved | undefined
+  let hold: { entered: () => void; released: Promise<void>; settled: () => void; result?: unknown } | undefined
+  let releaseHeld: (() => void) | undefined
+  let failure: unknown
+  try {
+    store7 = await openFileProjectStore(p7.seed, lifetime.signal, { ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(data, 'projects-p7-')) })
+    store8 = await openFileProjectStore(p8.seed, lifetime.signal, { ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(data, 'projects-p8-')) })
+    const port7 = store7.port, port8 = store8.port
+    const router = {
+      read: (...args: Parameters<typeof port7.read>) => (args[0].projectId === 'P8' ? port8 : port7).read(...args),
+      renameProject: (...args: Parameters<typeof port7.renameProject>) => (args[0].projectId === 'P8' ? port8 : port7).renameProject(...args),
+    }
+    const writer = createProjectWriteAuthority(['P7', 'P8'])
+    const prepared = await composeProjectsBorrowed(assemblyFor<ProjectsCapabilities>())
+    if (prepared.status !== 'prepared') throw new Error('c33-projects-prepare-failed')
+    const result = await prepared.prepared.run({ inputs: { store: { [ProjectStore.id]: router }, session: { [ProjectSession.id]: { readableProjectIds: ['P7', 'P8'], writeAuthority: writer.authority } } }, signal: lifetime.signal })
+    if (result.status !== 'succeeded') throw new Error('c33-projects-start-failed')
+    const projects = result.roots.projects
+    const descriptor = describeCapability(readHistoryCapability, bytes => createHash('sha256').update(bytes).digest('hex'))
+    const validate = Compile(readHistoryInput)
+    const owner = c33TestProject({ contribution: 'bob/history/tab', readTarget: descriptor.id, place: value => projectTabs.link(value),
+      admit: (project, by) => {
+        if (by.kind !== 'person') return undefined
+        const key = `${by.id}:${project}`
+        const grant = grants.get(key)
+        if (grant === undefined) return undefined
+        return { signal: grant.signal, current: () => grants.get(key) === grant && !grant.signal.aborted, onRevoked: () => {} }
+      },
+      capabilities: (base: Capabilities): Capabilities => ({ list: () => [...base.list(), descriptor], run: async (id, value, origin) => {
+        if (id !== descriptor.id) return base.run(id, value, origin)
+        if (!validate.Check(value) || origin.subject.kind !== 'person') return { kind: 'rejected', reason: 'forbidden' }
+        const grant = grants.get(`${origin.subject.id}:${value.projectId}`)
+        if (grant === undefined || grant.signal.aborted) return { kind: 'rejected', reason: 'forbidden' }
+        if (value.projectId === 'P7') reads7++; else if (value.projectId === 'P8') reads8++; else return { kind: 'rejected', reason: 'forbidden' }
+        const response = await projects.readHistory(value, { signal: origin.signal })
+        const current = hold
+        if (current !== undefined && value.projectId === 'P7') {
+          hold = undefined; current.result = response; current.entered()
+          try { await current.released } finally { current.settled() }
+        }
+        return response
+      } }),
+    })
+    let borrowed: TestApplicationBorrow | undefined
+    try { application = await openApplication(data, { testProject: owner, borrow: value => { borrowed = value },
+      rights: base => ({ ...base, may: async (subject, area, questions) => subject.id === 'local' ? base.may(subject, area, questions)
+        : questions.map(q => q.action !== 'host/manage' && (q.action !== descriptor.id || (q.object?.type === 'test/project' && q.object.id[0] === 'P8'))) }) }) }
+    catch (error) {
+      if (error instanceof StartupCleanupPending || error instanceof StartupCleanupUnresolved) { startupDebt = error; uncertain = true }
+      throw error
+    }
+    if (borrowed === undefined || borrowed.area !== application.area) throw new Error('c33-owner-borrow-missing')
+    const area = borrowed.area
+    for (const archive of ['acme.plugin.tgz', 'bob.plugin.tgz']) {
+      const preview = await area.preview('file:' + join(input, archive), person)
+      if (archive.startsWith('bob')) assert.equal(preview.digest, packageDigest)
+      assert.equal((await area.install(preview.preview, person)).status, 'selected')
+    }
+    await area.allow('bob/history', ['P7', 'P8'].map(id => ({ contribution: 'bob/history/tab', target: descriptor.id, object: { type: 'test/project', id: [id] }, lasts: 'session' as const })), person)
+    await area.allow('bob/history', [{ contribution: 'bob/history/tab', target: descriptor.id, object: { type: 'test/project', id: ['P8'] }, lasts: 'session' as const }], guest)
+    const initial = (await area.list()).find(row => row.plugin === 'bob/history')
+    assert.ok(initial)
+    await area.disable('bob/history', initial.revision, person)
+    assert.deepEqual(await projects.renameProject(p7.commands[0], { signal: lifetime.signal }), p7.commandResults[0])
+    assert.deepEqual(await projects.renameProject(p8.commands[0], { signal: lifetime.signal }), p8.commandResults[0])
+    assert.deepEqual(await projects.readHistory({ projectId: 'P7' }, { signal: lifetime.signal }), p7.historyAfterFirst)
+    assert.deepEqual(await projects.readHistory({ projectId: 'P8' }, { signal: lifetime.signal }), p8.historyAfterFirst)
+    const disabled = (await area.list()).find(row => row.plugin === 'bob/history')
+    assert.ok(disabled)
+    await area.enable('bob/history', disabled.revision, person)
+    browser = engine === 'firefox' ? await firefox.launch({ headless: true }) : engine === 'webkit' ? await webkit.launch({ headless: true }) : await chromium.launch({ headless: true, chromiumSandbox: true })
+    const verifiedFiles = borrowed.files
+    const assetOwner = testAssetOwner({ files: { read: (file, signal) => { assetReads++; return verifiedFiles.read(file, signal) } }, maxBytes: 40*1024*1024, maxReads: 2, writerFrameBytes: 1024*1024 })
+    const openAs = async (project: 'P7' | 'P8', expected: readonly string[], actors: readonly Subject[], who: string) => {
+      const script = await build({ absWorkingDir: app, stdin: { contents: browserSource(project), resolveDir: app, sourcefile: 'c33-browser-bootstrap.ts', loader: 'tsx' }, write: false, bundle: true, jsx: 'automatic', format: 'esm', platform: 'browser', target: 'es2024' })
+      const bytes = script.outputFiles[0]?.contents
+      if (bytes === undefined) throw new Error('c33-browser-bundle-missing')
+      const subject = actors.find(actor => actor.id === who)
+      if (subject === undefined) throw new Error('c33-actor-unknown')
+      const opening = owner.opening(project, subject)
+      if (opening === undefined) throw new Error('c33-opening-unavailable')
+      const neverRetired = () => () => {}
+      const transport = await openI8bTransport({ area, actors: [...actors], script: bytes, scriptSha256: createHash('sha256').update(bytes).digest('hex'),
+        limits: { maxConnections: 2, maxIncomingBytes: 1048576, maxQueuedMessages: 16, maxQueuedBytes: 2097152, maxOutgoingBytes: 1048576, maxScriptBytes: 16777216 },
+        display: { openInstance: opening }, assets: () => assetOwner.forAttachment(neverRetired) })
+      transports.push(transport)
+      const session = transport.sessions.find(entry => entry.subject.id === who)
+      if (session === undefined || browser === undefined) throw new Error('c33-browser-session-missing')
+      const context = await browser.newContext({ serviceWorkers: 'block' }); contexts.push(context)
+      await context.addCookies([{ name: transport.cookieName, value: session.value, url: transport.origin, httpOnly: true, sameSite: 'Strict' }])
+      const page = await context.newPage()
+      await page.goto(transport.origin + '/')
+      for (const entry of expected) await page.waitForFunction(text => document.body.innerText.split(text).length === 2, entry, { timeout: 20000 })
+      return { page, transport, context }
+    }
+    const open = async (project: 'P7' | 'P8', expected: readonly string[]) => (await openAs(project, expected, [person], 'local')).page
+    const page8 = await open('P8', ['Лес → Река']), page7 = await open('P7', ['Маяк → Парус']), other7 = await open('P7', ['Маяк → Парус']), sibling7 = await open('P7', ['Маяк → Парус'])
+    assert.ok(assetReads >= 2, 'installed view bytes came through PluginFiles.read')
+    await other7.evaluate(() => (window as any).__p41.close())
+    assert.equal((await other7.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+    assert.deepEqual(await page8.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterFirst })
+    assert.deepEqual(await page7.evaluate(() => (window as any).__p41.read('P7')), { ok: true, value: p7.historyAfterFirst })
+    assert.deepEqual(await page8.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterFirst })
+    const mismatchBefore = reads8
+    const mismatch = await page7.evaluate(() => (window as any).__p41.read('P8'))
+    assert.equal(mismatch.ok, false); assert.equal(reads8, mismatchBefore)
+    const otherMismatchBefore = reads7
+    assert.equal((await page8.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+    assert.equal(reads7, otherMismatchBefore)
+    let entered!: () => void, released!: () => void, settled!: () => void
+    const started = new Promise<void>(resolve => { entered = resolve })
+    const gate = new Promise<void>(resolve => { released = resolve })
+    const physicallySettled = new Promise<void>(resolve => { settled = resolve })
+    const held = { entered, released: gate, settled, result: undefined as unknown }
+    hold = held; releaseHeld = released
+    await page7.evaluate(() => { (window as any).__p41.armRead(); (window as any).__p41.startHeld() })
+    await page7.waitForFunction(() => typeof (window as any).__p41.observedReadId() === 'number', undefined, { timeout: 5000 })
+    const heldId = await page7.evaluate(() => (window as any).__p41.observedReadId())
+    assert.equal(typeof heldId, 'number')
+    let heldTimer: ReturnType<typeof setTimeout> | undefined
+    try { await Promise.race([started, new Promise<never>((_, reject) => { heldTimer = setTimeout(() => reject(new Error('c33-held-read-not-entered')), 5000) })]) }
+    finally { if (heldTimer !== undefined) clearTimeout(heldTimer) }
+    assert.deepEqual(held.result, p7.historyAfterFirst)
+    grants.delete('local:P7'); initial7.abort()
+    assert.equal(await page7.getByText('Маяк → Парус', { exact: true }).count(), 1)
+    const afterRevoke = reads7
+    assert.equal((await page7.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+    assert.equal(reads7, afterRevoke)
+    assert.equal((await sibling7.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+    assert.equal(reads7, afterRevoke)
+    assert.deepEqual(await page8.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterFirst })
+    const fresh7 = new AbortController(); grants.set('local:P7', { revision: 2, signal: fresh7.signal })
+    const restored = await open('P7', ['Маяк → Парус'])
+    assert.deepEqual(await restored.evaluate(() => (window as any).__p41.read('P7')), { ok: true, value: p7.historyAfterFirst })
+    const afterFreshRead = reads7
+    released(); releaseHeld = undefined; await physicallySettled
+    await page7.waitForFunction(id => (window as any).__p41.terminals().some((frame: { id: number }) => frame.id === id), heldId, { timeout: 5000 })
+    assert.deepEqual(await page7.evaluate(id => (window as any).__p41.terminals().filter((frame: { id: number }) => frame.id === id), heldId), [{ id: heldId, kind: 'refused' }])
+    assert.equal((await page7.evaluate(() => (window as any).__p41.waitHeld())).ok, false)
+    assert.equal((await page7.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+    assert.equal((await sibling7.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+    assert.equal(reads7, afterFreshRead)
+    const running = (await area.list()).find(row => row.plugin === 'bob/history'); assert.ok(running)
+    await area.disable('bob/history', running.revision, person)
+    assert.deepEqual(await projects.renameProject(p7.commands[1], { signal: lifetime.signal }), p7.commandResults[1])
+    assert.deepEqual(await projects.renameProject(p8.commands[1], { signal: lifetime.signal }), p8.commandResults[1])
+    const stopped = (await area.list()).find(row => row.plugin === 'bob/history'); assert.ok(stopped)
+    await area.enable('bob/history', stopped.revision, person)
+    const beforeOld7 = reads7, beforeOld8 = reads8
+    assert.equal((await restored.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+    assert.equal((await page8.evaluate(() => (window as any).__p41.read('P8'))).ok, false)
+    assert.equal(reads7, beforeOld7); assert.equal(reads8, beforeOld8)
+    const recovered7 = await open('P7', ['Маяк → Парус', 'Парус → Берег']), recovered8 = await open('P8', ['Лес → Река', 'Река → Остров'])
+    assert.deepEqual(await recovered7.evaluate(() => (window as any).__p41.read('P7')), { ok: true, value: p7.historyAfterMissed })
+    assert.deepEqual(await recovered8.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterMissed })
+    assert.deepEqual(await projects.readHistory({ projectId: 'P7' }, { signal: lifetime.signal }), p7.historyAfterMissed)
+    assert.deepEqual(await projects.readHistory({ projectId: 'P8' }, { signal: lifetime.signal }), p8.historyAfterMissed)
+    // Second equal-rights subject: guest holds P8 only; the same opening point is shared.
+    const guest8View = await openAs('P8', ['Лес → Река', 'Река → Остров'], [guest], 'guest')
+    assert.deepEqual(await guest8View.page.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterMissed })
+    const guestP7Before = reads7
+    assert.equal((await guest8View.page.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+    assert.equal(reads7, guestP7Before)
+    // Session substitution between two equal-rights subjects keeps the opening association.
+    const shared = await openAs('P8', ['Лес → Река', 'Река → Остров'], [person, guest], 'local')
+    const guestSession = shared.transport.sessions.find(entry => entry.subject.id === 'guest')
+    if (guestSession === undefined) throw new Error('c33-guest-session-missing')
+    await shared.context.addCookies([{ name: shared.transport.cookieName, value: guestSession.value, url: shared.transport.origin, httpOnly: true, sameSite: 'Strict' }])
+    await shared.page.goto(shared.transport.origin + '/')
+    await shared.page.waitForFunction(text => document.body.innerText.split(text).length === 2, 'Река → Остров', { timeout: 20000 })
+    assert.deepEqual(await shared.page.evaluate(() => (window as any).__p41.read('P8')), { ok: true, value: p8.historyAfterMissed })
+    assert.equal((await shared.page.evaluate(() => (window as any).__p41.read('P7'))).ok, false)
+  } catch (error) { failure = error }
+  finally {
+    releaseHeld?.()
+    const cleanup: unknown[] = []
+    for (const context of contexts.toReversed()) { try { await context.close() } catch (error) { cleanup.push(error) } }
+    try { if (browser !== undefined) await browser.close() } catch (error) { cleanup.push(error) }
+    for (const transport of transports.toReversed()) { try { await transport.close() } catch (error) { cleanup.push(error); uncertain = true } }
+    if (application !== undefined) {
+      try { const report = await application.close(); if (!report.complete || !report.settled) { uncertain = true; cleanup.push(new Error('c33-host-cleanup-pending')) } }
+      catch (error) { uncertain = true; cleanup.push(error) }
+    }
+    if (startupDebt instanceof StartupCleanupPending) {
+      try { const report = await startupDebt.close(); if (report.complete && report.settled && cleanup.length === 0) uncertain = false }
+      catch (error) { cleanup.push(error) }
+    }
+    if (uncertain) {
+      process.stderr.write('{"code":"c33-cleanup-pending"}\n')
+      // Use the same stdin-owned shutdown boundary as Notes main. A deadline is not settlement.
+      for await (const _line of createInterface({ input: process.stdin, crlfDelay: Infinity })) { /* no commands admitted */ }
+      if (startupDebt instanceof StartupCleanupUnresolved) startupDebt.keepGuard()
+      // The original startup/close owners and borrowed stores remain reachable until this process ends.
+      void [startupDebt, application, transports, store7, store8]
+    } else {
+      lifetime.abort()
+      for (const store of [store8, store7]) { if (store !== undefined) { try { await store.close() } catch (error) { cleanup.push(error) } } }
+    }
+    process.stderr.write(`Retained C33 browser TEST data: ${data}\n`)
+    if (failure !== undefined && cleanup.length > 0) throw new AggregateError([failure, ...cleanup], 'c33-test-and-cleanup-failed')
+    if (failure !== undefined) throw failure
+    if (cleanup.length > 0) throw new AggregateError(cleanup, 'c33-cleanup-failed')
+  }
+})

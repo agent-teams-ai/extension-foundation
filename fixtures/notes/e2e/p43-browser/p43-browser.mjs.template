@@ -1,0 +1,81 @@
+// TEST-only browser observer. The caller owns both application processes and
+// must close each browser context before notifying that app of retirement.
+import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { firefox } from 'playwright'
+
+const FIREFOX = 'e6310be5c0676269cd7361da247d52687fd2ea5c0edd739d201525350e7859f1'
+const safeKind = error => error instanceof TypeError ? 'TypeError' : error instanceof Error ? 'Error' : 'Other'
+const digest = path => new Promise((resolve, reject) => {
+  const hash = createHash('sha256'), file = createReadStream(path)
+  file.on('data', chunk => hash.update(chunk)); file.on('error', reject); file.on('end', () => resolve(hash.digest('hex')))
+})
+
+export async function openPairObserver() {
+  if (await digest(firefox.executablePath()) !== FIREFOX) throw new Error('p43-firefox-pin-mismatch')
+  const browser = await firefox.launch({ headless: true })
+  const contexts = new Set(), pending = new Set(), errors = []
+  let closing, errorCount = 0
+  return {
+    async open(session) {
+      if (closing || !session || typeof session.origin !== 'string' || !/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(session.origin) ||
+          session.cookieName !== 'i8b_test' || typeof session.cookieValue !== 'string' || !/^[0-9a-f]{64}$/.test(session.cookieValue)) throw new Error('p43-browser-session-invalid')
+      let finishAcquire
+      const acquired = new Promise(resolve => { finishAcquire = resolve })
+      pending.add(acquired)
+      let context
+      try {
+        context = await browser.newContext({ serviceWorkers: 'block' })
+        contexts.add(context)
+        if (closing) throw new Error('p43-browser-owner-closing')
+        await context.addCookies([{ name: session.cookieName, value: session.cookieValue, url: session.origin, httpOnly: true, sameSite: 'Strict' }])
+        const page = await context.newPage()
+        page.on('pageerror', error => { errorCount++; if (errors.length < 32) errors.push({ phase: 'page', kind: safeKind(error) }) })
+        page.on('console', message => { if (message.type() === 'error') { errorCount++; if (errors.length < 32) errors.push({ phase: 'console', kind: 'Error' }) } })
+        const delivered = page.waitForResponse(response => response.url() === `${session.origin}/p42/open` && response.request().method() === 'POST' && response.status() === 200, { timeout: 30000 })
+        void delivered.catch(() => {})
+        await page.goto(session.origin, { waitUntil: 'domcontentloaded', timeout: 20000 })
+        if (closing) throw new Error('p43-browser-owner-closing')
+        let closed
+        return {
+          visible: async () => {
+            const risk = page.frameLocator('iframe[title="Risk TEST"]').getByText('Risk of latest', { exact: true })
+            await risk.waitFor({ state: 'attached', timeout: 20000 })
+            await page.evaluate(() => {
+              const fixture = Reflect.get(window, '__p42')
+              if (fixture === null || typeof fixture !== 'object' || typeof fixture.reveal !== 'function') throw new Error('p43-browser-reveal-unavailable')
+              fixture.reveal()
+            })
+            await risk.waitFor({ state: 'visible', timeout: 5000 })
+            if (await risk.textContent() !== 'Risk of latest') throw new Error('p43-browser-risk-mismatch')
+            const response = await delivered, declared = response.headers()['content-length']
+            if (!declared || !/^[0-9]+$/.test(declared) || Number(declared) > 4096) throw new Error('p43-browser-delivery-too-large')
+            const body = await response.body()
+            if (body.length > 4096 || body.length !== Number(declared)) throw new Error('p43-browser-delivery-too-large')
+            const value = JSON.parse(body.toString('utf8'))
+            if (!value || typeof value !== 'object' || !value.presentation || !value.input || typeof value.bytes !== 'string') throw new Error('p43-browser-delivery-invalid')
+            const { plugin, contribution, digest: packageDigest } = value.presentation
+            const raw = Buffer.from(value.bytes, 'base64'), webDigest = createHash('sha256').update(raw).digest('hex')
+            if (plugin !== 'carol/rules' || contribution !== 'carol/rules/risk' || value.input.entryId !== 'latest' || raw.length !== 79 ||
+                packageDigest !== 'sha256:fc5a998122ef413c4f2e490598c1da5573a83d734a75066ffafd9fe77f672916' ||
+                webDigest !== '16993949c6d7360e2e6bec98320c0ba2cc4cebcad271e1bf48f4ef2341c0d860') throw new Error('p43-browser-delivery-mismatch')
+            return { plugin, contribution, entryId: value.input.entryId, packageDigest, webDigest, bytes: raw.length }
+          },
+          close: () => closed ??= context.close().then(() => { contexts.delete(context) }),
+        }
+      } catch (error) {
+        if (context !== undefined) {
+          try { await context.close(); contexts.delete(context) }
+          catch (cleanup) { throw new AggregateError([error, cleanup], 'p43-browser-open-unsettled') }
+        }
+        throw error
+      } finally { pending.delete(acquired); finishAcquire() }
+    },
+    errors: () => ({ count: errorCount, samples: errors.map(value => ({ ...value })) }),
+    close: () => closing ??= (async () => {
+      await Promise.all([...pending])
+      if (contexts.size !== 0) throw new Error('p43-browser-contexts-open')
+      await browser.close()
+    })(),
+  }
+}

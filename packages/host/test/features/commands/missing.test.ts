@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import type { Manifest } from "@extension-foundation/core"
-import { missingOf, withheldOf } from "../../../src/features/commands/domain/missing.ts"
+import { missingOf, withheldOf } from "../../../src/features/commands/application/records/missing.ts"
 
 const manifest: Manifest = {
   format: 1,

@@ -1,0 +1,31 @@
+import { defineCapability, defineObject, defineOperation } from "@extension-foundation/core";
+import { Type } from "typebox";
+
+const input = Type.Object({
+  projectId: Type.String(),
+  name: Type.String(),
+  expectedRevision: Type.Integer({ minimum: 0 }),
+}, { additionalProperties: false });
+const outcome = Type.Union([
+  Type.Object({ kind: Type.Literal("applied"), revision: Type.Integer() }),
+  Type.Object({ kind: Type.Literal("unchanged"), revision: Type.Integer() }),
+  Type.Object({ kind: Type.Literal("rejected"), reason: Type.Union([
+    Type.Literal("invalid-name"), Type.Literal("not-found"), Type.Literal("revision-conflict"), Type.Literal("forbidden"),
+  ]) }),
+]);
+const project = defineObject("test/project");
+
+export const renameCapability = defineCapability("test/projects.rename", {
+  input,
+  output: outcome,
+  effect: "change",
+  object: project.from({ id: "projectId" }),
+});
+export const rename = defineOperation("qualification/projects-rename/rename", {
+  input,
+  output: outcome,
+  object: "projectId",
+  allow: [],
+  uses: [renameCapability.on({ projectId: "projectId" })],
+});
+export const renameInput = input;

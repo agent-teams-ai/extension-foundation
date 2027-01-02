@@ -1,7 +1,7 @@
 import { selectActive } from "../../domain/select-active.ts"
 import type { Manifest } from "@extension-foundation/core"
 import { Effect } from "effect"
-import { missingOf } from "../../domain/missing.ts"
+import { missingOf } from "../records/missing.ts"
 import { arriving } from "../records/needs.ts"
 import type { AreaState } from "../records/area-state.ts"
 import type { Item, Names, Summary } from "../ports/permissions.ts"

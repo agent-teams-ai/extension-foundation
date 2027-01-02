@@ -334,11 +334,33 @@ boundaries:
       packages: []
       runtimeReferences:
         - dynamic
+  # Shared paired TEST bridge: both applications load it from pinned bytes;
+  # it boots the verified loader and owns the child-opening and session gate.
+  - id: repository.fixture-notes.e2e.paired-app-bridge
+    dependencyMode: development
+    roots:
+      - fixtures/notes/e2e/p42-shared-runner/paired-app-bridge.mjs
+    entrypoints:
+      - fixtures/notes/e2e/p42-shared-runner/paired-app-bridge.mjs
+    allow:
+      boundaries: []
+      builtins:
+        - node:crypto
+        - node:fs
+        - node:fs/promises
+        - node:module
+        - node:path
+        - node:url
+      packages: []
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
       - fixtures/notes/e2e/typed-app-call-staged.test.ts
+      - fixtures/notes/e2e/c33-carrier.mjs
       - fixtures/notes/e2e/c33-installed.check.ts
+      - fixtures/notes/e2e/c33-pending-child.mjs
       - fixtures/notes/e2e/c33-electron-wiring.test.ts
       - fixtures/notes/e2e/c33-electron-wiring.ts
       - fixtures/notes/e2e/c33-renderer-setup.ts
@@ -385,6 +407,7 @@ boundaries:
       - fixtures/notes/e2e/package-reader-fixtures.ts
       - fixtures/notes/e2e/package-readers.test.ts
       - fixtures/notes/e2e/permissions.test.ts
+      - fixtures/notes/e2e/projects-rename/replay.mjs
       - fixtures/notes/e2e/process.ts
       - fixtures/notes/e2e/profile.test.ts
       - fixtures/notes/e2e/reuse.test.ts
@@ -2518,7 +2541,7 @@ boundaries:
       - packages/host/src/features/commands/composition/commands.group.ts
       - packages/host/src/features/commands/composition/commands.module.ts
       - packages/host/src/features/commands/domain/operation.ts
-      - packages/host/src/features/commands/domain/missing.ts
+      - packages/host/src/features/commands/application/records/missing.ts
       - packages/host/src/features/commands/application/use-cases/read-operation.ts
       - packages/host/src/features/commands/application/records/reviews.ts
       - packages/host/src/features/commands/application/use-cases/reject-install.ts
@@ -2791,6 +2814,7 @@ boundaries:
       - packages/host/src/client/views.ts
     entrypoints:
       - packages/host/src/client/views.ts
+      - packages/host/src/client/form.ts
       - packages/host/src/client/contracts.ts
       - packages/host/src/client/connection.ts
       - packages/host/src/client/index.ts
@@ -2831,10 +2855,13 @@ boundaries:
       - packages/host/src/dom/index.ts
       - packages/host/src/dom/mount-view.ts
       - packages/host/src/dom/styles.ts
+      - packages/host/src/dom/window-content.ts
+      - packages/host/src/dom/windows.ts
     entrypoints:
       - packages/host/src/dom/choose-view.ts
       - packages/host/src/dom/index.ts
       - packages/host/src/dom/styles.ts
+      - packages/host/src/dom/windows.ts
     allow:
       boundaries:
         - package.extension.host.client
@@ -3885,6 +3912,7 @@ boundaries:
       - packages/host/src/react/native-field.ts
       - packages/host/src/react/place.ts
       - packages/host/src/react/view.ts
+      - packages/host/src/react/windows.ts
     entrypoints:
       - packages/host/src/react/index.ts
     allow:
@@ -3915,6 +3943,7 @@ boundaries:
         - react
         - react-dom
         - jsdom
+        - typebox
       builtins:
         - node:assert/strict
         - node:test

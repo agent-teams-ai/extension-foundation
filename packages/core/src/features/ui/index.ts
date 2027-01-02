@@ -10,7 +10,7 @@ export type {
   ActionProps, CardProps, Color, ComponentData, DelayedTextFieldProps, Editable, FieldProps, ImmediateFieldProps, FormProps, Icon, ImageProps, ListProps, OwnColor, Props, SectionProps, Size,
   Space, StackProps, StatusProps, TableProps, TableSort, TabsProps, TextProps,
 } from "./properties.ts"
-export type { DescribedContribution, Fits, InputMap, Link, Mapped, Need, Place as PlaceDefinition, Theme, ThemeSource, Ui, Uses, Views } from "../contract/index.ts"
+export type { DescribedContribution, Fits, InputMap, Link, Mapped, Need, Place as PlaceDefinition, Theme, ThemeSource, Ui, UiOpened, UiOpen, Uses, Views } from "../contract/index.ts"
 
 export type {
   AnyCap, AnyOp, AnyReadable, Api, Bare, Calls, Ctx,
