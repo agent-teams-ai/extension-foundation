@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "allowImportingTsExtensions": true,
+    "allowJs": true,
     "composite": false,
     "noEmit": true,
     "skipLibCheck": false,
@@ -20,6 +21,7 @@
     "tests/*.ts",
     "fixtures/notes/e2e/package-readers.test.ts",
     "fixtures/notes/e2e/package-reader-fixtures.ts",
+    "fixtures/notes/e2e/p42-shared-runner/paired-app-bridge.mjs",
     "packages/*/test/**/*.ts",
     "packages/node-artifact/qualification/**/*.ts",
     "packages/artifact-planner/tooling/build.ts"
