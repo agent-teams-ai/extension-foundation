@@ -1,0 +1,8 @@
+import { defineCapability } from "@extension-foundation/core"
+import { Type } from "typebox"
+
+// The application capability contract recorded by plugins that import this package.
+// Only one of the two packages emits the identity of the running application.
+export const demoRead = defineCapability("app/demo.read", {
+  input: Type.Object({ id: Type.String() }), output: Type.Object({ title: Type.String() }), effect: "read",
+})

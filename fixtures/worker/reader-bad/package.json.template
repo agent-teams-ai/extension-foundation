@@ -1,0 +1,16 @@
+{
+  "name": "@acme/reader-bad",
+  "displayName": "Reader bad",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@extension-foundation/core": "0.3.0",
+    "@extension-foundation/host": "0.3.0",
+    "typebox": "1.4.12",
+    "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@worker/app-contract-v2": "file:../../tarballs/worker-app-contract-v2-1.0.0.tgz"
+  }
+}

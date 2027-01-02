@@ -1,0 +1,6 @@
+import type { Ctx, Emitted } from "@extension-foundation/core"
+import { seen } from "./contract.ts"
+
+export async function run(_event: Emitted<{ n: number }>, ctx: Ctx<{}>) {
+  await ctx.state(seen).update((n) => n + 1)
+}

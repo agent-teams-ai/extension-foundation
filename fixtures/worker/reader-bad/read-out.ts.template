@@ -1,0 +1,6 @@
+import type { Ctx, In } from "@extension-foundation/core"
+import type { readOut } from "./contract.ts"
+
+export async function run(input: In<typeof readOut>, ctx: Ctx<{ operation: typeof readOut }>) {
+  return (await ctx.demo.read({ id: input.id })).title
+}

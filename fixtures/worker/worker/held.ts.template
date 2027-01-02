@@ -1,0 +1,12 @@
+import type { Ctx, In } from "@extension-foundation/core"
+import { hold, holding, released } from "./contract.ts"
+
+export async function run(_input: In<typeof hold>, ctx: Ctx<{ operation: typeof hold }>) {
+  await ctx.state(holding).set(true)
+  const start = Date.now()
+  for (;;) {
+    if (await ctx.state(released).read()) return { released: true }
+    if (ctx.signal.aborted && Date.now() - start > 3000) return { released: false }
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+}
