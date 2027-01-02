@@ -1,0 +1,309 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, open, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { JSDOM } from 'jsdom'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createStyleOwner } from '@extension-foundation/host/dom'
+import { PluginHost, Place } from '@extension-foundation/host/react'
+import type { PlacePoint } from '@extension-foundation/host/react'
+import { createPluginClient } from '@extension-foundation/host/client'
+import type { Area, Capabilities, Subject } from '@extension-foundation/host'
+import type { Json } from '@extension-foundation/core'
+import { projectTabs } from '@acme/projects-contract'
+import { assemblyFor } from '@get-modular/assembly'
+import { composeProjectsBorrowed } from './gm/composition/projects-borrowed.root.ts'
+import { createProjectWriteAuthority } from './gm/features/projects/composition/write-authority.ts'
+import { ProjectSession, ProjectStore, type ProjectsCapabilities } from './gm/features/projects/composition/projects.contracts.ts'
+import { nodeProjectStoreFiles } from './gm/features/projects/adapters/outbound/store-file/node-project-store-files.ts'
+import { openFileProjectStore } from './gm/features/projects/composition/store-file-adapter.ts'
+import type { ProjectSnapshot } from './gm/features/projects/contracts/project-store.ts'
+import type { RenameInput, RenameResult } from './gm/features/projects/contracts/projects.ts'
+import { openWorkspaceStorage } from './workspace/plugin-storage.ts'
+import { openWorkspaceApplication } from './workspace/application.ts'
+import { workspacePolicy } from './workspace/application-policy.ts'
+import { contracts } from './contracts.ts'
+
+const input = process.env['EF_C33_INPUT']
+const socket = process.env['EF_WORKSPACE_TEST_SOCKET']
+const database = process.env['EF_WORKSPACE_TEST_DATA_DIR']
+const key = process.env['EF_WORKSPACE_TEST_KEY_FILE']
+const marker = process.env['EF_WORKSPACE_JOIN_MARKER']
+if (!input || !socket || !database || !key || !marker) throw new Error('private TEST input, PostgreSQL and key are required')
+const admin = { kind: 'person', id: 'local' } as const
+const outsider = { kind: 'person', id: 'guest' } as const
+const objectOf = (id: string) => ({ type: 'test/project', id: [id] })
+const waitFor = async <T>(live: { read(): T | undefined; watch(fn: () => void): () => void }, predicate: (value: T) => boolean): Promise<T> => {
+  const current = live.read(); if (current !== undefined && predicate(current)) return current
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => { stop(); reject(new Error('snapshot timed out')) }, 5000)
+    const stop = live.watch(() => { const value = live.read(); if (value !== undefined && predicate(value)) { clearTimeout(timer); stop(); resolve(value) } })
+  })
+}
+test('installed Bob uses two Workspace areas with actual GM History and revocable owner scope', { timeout: 180000 }, async t => {
+  let data: string | undefined
+  let storeA: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
+  let storeB: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
+  let storage: Awaited<ReturnType<typeof openWorkspaceStorage>> | undefined
+  let app: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined
+  let startupUnresolved = false
+  let dom: JSDOM | undefined
+  const clients: ReturnType<typeof createPluginClient>[] = []
+  const roots: { unmount(): void }[] = []
+  let releaseOutstanding: (() => void) | undefined
+  const acquire = async <T>(work: () => Promise<T>): Promise<T> => {
+    try { return await work() } catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
+  }
+  try {
+  // Parent grants start only after writing and syncing the exact recovery handle.
+  const start = await new Promise<string>((resolve, reject) => {
+    process.stdin.once('data', data => resolve(String(data)))
+    process.stdin.once('end', () => reject(new Error('workspace-test-start-not-granted')))
+    process.stdin.once('error', reject)
+  })
+  if (start !== 'S') throw new Error('workspace-test-start-not-granted')
+  const fixture = JSON.parse(await readFile(join(input, 'fixture.json'), 'utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }, { seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }] }
+  const [first, other] = fixture.projects
+  const acme = join(input, 'acme.plugin.tgz'), bob = join(input, 'bob.plugin.tgz')
+  const hash = async (path: string) => createHash('sha256').update(await readFile(path)).digest('hex')
+  assert.equal(await hash(acme), '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453')
+  assert.equal(await hash(bob), 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750')
+  const rootData = await mkdtemp(join(tmpdir(), 'ef-workspace-gm-')); data = rootData
+  const record = await open(marker, 'a')
+  try { await record.writeFile(JSON.stringify({ gmData: rootData }) + '\n'); await record.sync() } finally { await record.close() }
+  const left = await acquire(() => openFileProjectStore(first.seed, t.signal, { ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(rootData, 'a-')) })); storeA = left
+  const right = await acquire(() => openFileProjectStore(other.seed, t.signal, { ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(rootData, 'b-')) })); storeB = right
+  const writer = createProjectWriteAuthority(['P7', 'P8'])
+  const router = {
+    read: (...args: Parameters<typeof left.port.read>) => (args[0].projectId === 'P8' ? right.port : left.port).read(...args),
+    renameProject: (...args: Parameters<typeof left.port.renameProject>) => (args[0].projectId === 'P8' ? right.port : left.port).renameProject(...args),
+  }
+  const prepared = await composeProjectsBorrowed(assemblyFor<ProjectsCapabilities>())
+  assert.equal(prepared.status, 'prepared')
+  if (prepared.status !== 'prepared') throw new Error('GM Projects assembly unavailable')
+  let result: Awaited<ReturnType<typeof prepared.prepared.run>>
+  try {
+    result = await prepared.prepared.run({ inputs: { store: { [ProjectStore.id]: router },
+      session: { [ProjectSession.id]: { readableProjectIds: ['P7', 'P8'], writeAuthority: writer.authority } } }, signal: t.signal })
+  } catch (error) { startupUnresolved = true; throw error }
+  if (result.status !== 'succeeded') { startupUnresolved = true; throw new Error('GM Projects owner unavailable') }
+  const projects = result.roots.projects
+  const ports = await acquire(() => openWorkspaceStorage({ host: socket, database: 'postgres', user: 'ef_owner' }, { dataDirectory: database, secretKeyFile: key, initialize: true })); storage = ports
+    const db = ports.applicationData
+    await db.seed({ members: [
+      { area: 'org-a', person: 'local', manager: true }, { area: 'org-b', person: 'local', manager: true },
+      { area: 'org-b', person: 'guest', manager: false },
+    ], access: [
+      { area: 'org-a', project: 'P7', person: 'local' }, { area: 'org-b', project: 'P8', person: 'local' },
+      { area: 'org-b', project: 'P8', person: 'guest' },
+    ] })
+    let hold: (() => Promise<void>) | undefined, settled: (() => void) | undefined
+    let gmReads = 0
+    const gm = {
+      read: async (id: string, signal: AbortSignal) => {
+        const row = await router.read({ projectId: id }, { signal })
+        return row === null ? undefined : { name: row.name }
+      },
+      readHistory: async (id: string, signal: AbortSignal): Promise<Json> => {
+        gmReads++
+        const output = await projects.readHistory({ projectId: id }, { signal })
+        const next = hold; hold = undefined
+        if (next !== undefined) { try { await next() } finally { settled?.(); settled = undefined } }
+        return output
+      },
+    }
+    const hana = process.env['EF_HANA_STATE_ARCHIVE'] === '1' ? await import('./hana-state-case.ts') : undefined
+    const policy = workspacePolicy(db, hana === undefined ? contracts : hana.withHana(contracts), new Map([['org-a', gm], ['org-b', gm]]))
+    const seen: { area: string; person: string; caller: string | undefined }[] = []
+    const capabilities: Capabilities = { list: policy.capabilities.list, run: async (id, value, origin) => {
+      if (id === contracts.readHistory.id) seen.push({ area: origin.area, person: origin.subject.id, caller: origin.caller?.plugin })
+      return policy.capabilities.run(id, value, origin)
+    } }
+    const rights = hana === undefined ? policy.rights : hana.hanaRights(policy.rights, db, contracts)
+    try { app = await openWorkspaceApplication(ports, { capabilities, rights }) }
+    catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
+    const areaA = await app.host.area('org-a'), areaB = await app.host.area('org-b')
+    if (hana !== undefined) {
+      await hana.exerciseHana({ a: areaA, b: areaB, data: db, ports })
+      t.diagnostic('workspace-test-hana-state-archive-isolation-completed')
+      return
+    }
+    for (const area of [areaA, areaB]) {
+      for (const archive of [acme, bob]) {
+        const preview = await area.preview('file:' + archive, admin)
+        assert.equal((await area.install(preview.preview, admin)).status, 'selected')
+      }
+      await area.allow('bob/history', [{ contribution: 'bob/history/tab', target: contracts.readHistory.id,
+        object: 'every', lasts: 'always', everyone: true }], admin)
+    }
+    assert.deepEqual(await projects.renameProject(first.commands[0], { signal: t.signal }), first.commandResults[0])
+    assert.deepEqual(await projects.renameProject(other.commands[0], { signal: t.signal }), other.commandResults[0])
+    dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'https://test.invalid/' })
+    const documentOwner = dom
+    Object.assign(globalThis, { window: dom.window, document: dom.window.document, Document: dom.window.Document,
+      Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, ShadowRoot: dom.window.ShadowRoot })
+    const errors: unknown[] = []
+    const waitText = async (element: HTMLElement, text: string) => {
+      const until = Date.now() + 5000
+      while (!element.textContent?.includes(text)) {
+        if (Date.now() > until) throw new Error(`view timed out: ${errors.map(String).join(';')}`)
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+    }
+    const connect = async (area: Area, areaId: string, subject: Subject, project: string) => {
+      const token = subject.kind === 'person' ? await db.projectAccess(areaId, subject.id, project) : undefined
+      if (token === undefined) throw new Error('view admission refused')
+      let deliver = (_: string) => {}, retired = false, active = false
+      const frames: Array<{ kind: string; id?: number }> = [], readIds: number[] = []
+      const controller = new AbortController()
+      const connection = await area.connect(subject, text => { frames.push(JSON.parse(text)); deliver(text) }, {
+        openInstance: { place: 'acme/projects/tabs', contribution: 'bob/history/tab', target: contracts.readHistory.id,
+          input: { projectId: project }, signal: controller.signal,
+          current: () => subject.kind === 'person' && db.current(areaId, subject.id, project, token), onRevoked: () => {} },
+        assets: { acquire: (bytes, frame) => {
+          if (retired || active || bytes > 16 * 1024 * 1024 || frame > 1024 * 1024) return undefined
+          active = true; return { read: (file, signal) => ports.files.read(file, signal), close: async () => { active = false } }
+        }, sendFrame: async text => { deliver(text) }, onRetired: () => () => {} },
+      })
+      const client = createPluginClient({ transport: { open: on => {
+        deliver = on.message
+        return { send: text => {
+          const frame: unknown = JSON.parse(text)
+          if (typeof frame === 'object' && frame !== null && 'command' in frame && frame.command === 'callFrom' &&
+            'id' in frame && typeof frame.id === 'number' && 'args' in frame && typeof frame.args === 'object' && frame.args !== null &&
+            'target' in frame.args && frame.args.target === contracts.readHistory.id && 'input' in frame.args &&
+            typeof frame.args.input === 'object' && frame.args.input !== null && 'projectId' in frame.args.input && frame.args.input.projectId === project) readIds.push(frame.id)
+          connection.receive(text)
+        }, close: () => { retired = true; void connection.close() } }
+      } }, assets: { budgetBytes: 16 * 1024 * 1024, maxTransfers: 1, crypto: globalThis.crypto.subtle } })
+      clients.push(client); client.setOpen([objectOf(project)])
+      const items = await waitFor(client.place('acme/projects/tabs'), values => values.some(value => value.contribution === 'bob/history/tab'))
+      const item = items.find(value => value.contribution === 'bob/history/tab')!
+      const element = documentOwner.window.document.createElement('div'); documentOwner.window.document.body.append(element)
+      let context: unknown, loads = 0
+      const theme = { read: () => ({ dark: false, direction: 'ltr' as const, language: 'en', reducedMotion: false }), watch: () => () => {} }
+      const nested = ({ point, input: value }: { point: PlacePoint<unknown>; input: Json }) => {
+        const link: unknown = point.link(undefined)
+        if (typeof link !== 'object' || link === null || !('target' in link) || link.target !== 'bob/history/entry-panels') throw new Error('foreign nested point denied')
+        return createElement(Place, { point: Object.freeze({ link: () => Object.freeze({ target: 'bob/history/entry-panels' }), add: point.add }), input: value })
+      }
+      const root = createRoot(element); roots.push(root)
+      const page = { styles: createStyleOwner(), reportError: (error: unknown) => { errors.push(error) }, fixture: {
+        allows: (candidate: typeof item, index: number) => candidate.from.reference === item.from.reference && index === 0,
+        reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+        load: async (bytes: Uint8Array) => {
+          loads++
+          const module = await import('data:text/javascript;base64,' + Buffer.from(bytes).toString('base64'))
+          return async (element: HTMLElement, ctx: unknown, host: { failed(error: unknown): void }) => {
+            context = ctx
+            return module.mount(element, ctx, host)
+          }
+        },
+      } }
+      root.render(createElement(PluginHost, { client, theme, components: {}, page,
+        special: (kind: string) => kind === 'place' ? nested : undefined,
+        failure: ({ reason }) => { errors.push(reason); return null },
+      }, createElement(Place, { point: projectTabs, input: { projectId: project } })))
+      return { element, context: () => context, token, frames, readIds, loads: () => loads }
+    }
+    const history = (context: unknown, project: string): Promise<unknown> => {
+      if (typeof context !== 'object' || context === null || !('projects' in context) || typeof context.projects !== 'object' ||
+        context.projects === null || !('readHistory' in context.projects) || typeof context.projects.readHistory !== 'function') throw new Error('history context missing')
+      return Promise.resolve(context.projects.readHistory({ projectId: project }))
+    }
+    const a = await connect(areaA, 'org-a', admin, 'P7'), b = await connect(areaB, 'org-b', admin, 'P8')
+    await waitText(a.element, first.commands[0].name); await waitText(b.element, other.commands[0].name)
+    assert.equal(a.loads(), 1); assert.equal(b.loads(), 1)
+    assert.ok(seen.some(row => row.area === 'org-a' && row.person === 'local' && row.caller === 'bob/history'))
+    assert.ok(seen.some(row => row.area === 'org-b' && row.person === 'local' && row.caller === 'bob/history'))
+    if (process.env['EF_WORKSPACE_JOIN_CASE'] === 'isolation') {
+      // Observe the actual area-bound installation records; all mutation and
+      // admission above went through the public Host API.
+      const left = await ports.storage.read('installation', 'org-a/bob%2Fhistory/')
+      const right = await ports.storage.read('installation', 'org-b/bob%2Fhistory/')
+      const record = (value: Json | undefined): value is { readonly [key: string]: Json } =>
+        typeof value === 'object' && value !== null && !Array.isArray(value)
+      const selected = (value: Json | undefined, area: string) => {
+        if (!record(value) ||
+          typeof value['installationId'] !== 'string' || typeof value['digest'] !== 'string' ||
+          typeof value['data'] !== 'string') throw new Error('workspace-test-installation-record-invalid')
+        const key = value['key']
+        if (!record(key) || key['area'] !== area ||
+          key['plugin'] !== 'bob/history') throw new Error('workspace-test-installation-key-invalid')
+        return { installation: value['installationId'], digest: value['digest'], data: value['data'] }
+      }
+      const leftInstallation = selected(left?.value, 'org-a'), rightInstallation = selected(right?.value, 'org-b')
+      assert.notEqual(leftInstallation.installation, rightInstallation.installation)
+      assert.notEqual(leftInstallation.data, rightInstallation.data)
+      assert.equal(leftInstallation.digest, rightInstallation.digest)
+      const leftGrants = (await areaA.permissions('bob/history', admin)).grants
+      const rightGrants = (await areaB.permissions('bob/history', admin)).grants
+      assert.ok(leftGrants.length > 0 && rightGrants.length > 0)
+      const leftIds = new Set(leftGrants.map(grant => grant.id))
+      assert.ok(rightGrants.every(grant => !leftIds.has(grant.id)))
+      const guest = await connect(areaB, 'org-b', outsider, 'P8')
+      await waitText(guest.element, other.commands[0].name)
+      assert.deepEqual(await history(guest.context(), 'P8'), other.historyAfterFirst)
+      assert.ok(seen.some(row => row.area === 'org-b' && row.person === 'guest' && row.caller === 'bob/history'))
+      const readsBefore = gmReads
+      await assert.rejects(history(guest.context(), 'P7'))
+      assert.equal(gmReads, readsBefore)
+      assert.notEqual(first.commands[0].name, other.commands[0].name)
+      assert.ok(JSON.stringify(guest.frames).includes(other.commands[0].name))
+      assert.ok(!JSON.stringify(guest.frames).includes(first.commands[0].name))
+      assert.ok(!JSON.stringify(a.frames).includes(other.commands[0].name))
+      assert.ok(!guest.element.textContent?.includes(first.commands[0].name))
+      t.diagnostic('workspace-test-distinct-subjects-isolation-completed')
+      return
+    }
+    const beforeDenied = gmReads
+    await assert.rejects(areaA.call(contracts.readHistory.id, { projectId: 'P7' }, outsider))
+    await assert.rejects(history(a.context(), 'P8'))
+    assert.equal(gmReads, beforeDenied)
+    let release!: () => void, entered!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve }), started = new Promise<void>(resolve => { entered = resolve })
+    const physical = new Promise<void>(resolve => { settled = resolve })
+    releaseOutstanding = release; hold = async () => { entered(); await gate }
+    const stale = history(a.context(), 'P7').then(value => ({ ok: true as const, value }), error => ({ ok: false as const, error }))
+    await Promise.race([started, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('GM read hold not reached')), 5000))])
+    const manager = await db.manageProjects('org-a', admin.id); assert.ok(manager)
+    const revoking = manager.revoke(admin.id, 'P7')
+    assert.equal(db.current('org-a', admin.id, 'P7', a.token), false)
+    assert.equal(db.current('org-b', admin.id, 'P8', b.token), true)
+    assert.equal(await revoking, true)
+    assert.deepEqual(await history(b.context(), 'P8'), other.historyAfterFirst)
+    assert.equal(await manager.grant(admin.id, 'P7'), true)
+    assert.equal(db.current('org-a', admin.id, 'P7', a.token), false)
+    const fresh = await connect(areaA, 'org-a', admin, 'P7')
+    await waitText(fresh.element, first.commands[0].name)
+    release(); releaseOutstanding = undefined; await physical
+    const readId = a.readIds.at(-1); assert.ok(readId !== undefined)
+    const deadline = Date.now() + 5000
+    while (!a.frames.some(frame => frame.id === readId && (frame.kind === 'answer' || frame.kind === 'refused'))) {
+      if (Date.now() > deadline) throw new Error('stale read had no terminal frame')
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    assert.equal(a.frames.find(frame => frame.id === readId && (frame.kind === 'answer' || frame.kind === 'refused'))?.kind, 'refused')
+    assert.equal((await stale).ok, false)
+    assert.deepEqual(errors, [])
+  } finally {
+    releaseOutstanding?.()
+    for (const root of roots) root.unmount()
+    dom?.window.close()
+    for (const client of clients) client.close()
+    if (!startupUnresolved) {
+      if (app !== undefined) {
+        const report = await app.close()
+        assert.equal(report.complete, true); assert.equal(report.settled, true)
+      } else if (storage !== undefined) {
+        await storage.close(); await storage.cleanupExecution()
+      }
+      await storeA?.close(); await storeB?.close()
+      if (data !== undefined) await rm(data, { recursive: true, force: true })
+      await rm(marker)
+    }
+  }
+})

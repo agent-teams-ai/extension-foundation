@@ -1,0 +1,64 @@
+#!/bin/sh
+# Opt-in TEST only. Run only in the previously prepared private scale-smoke cohort.
+# Never kill an uncertain owner or remove any output after a failure.
+set -eu
+umask 077
+: "${EF_SCALE_RUN_200:?set EF_SCALE_RUN_200=1 for the 200-plugin TEST}"
+[ "$EF_SCALE_RUN_200" = 1 ]
+: "${EF_SCALE_ROOT:?absolute path to the prepared private scale-smoke cohort}"
+: "${EF_SCALE_INPUT_SOURCE:?absolute path to the reviewed fixture sources}"
+: "${EF_SCALE_MIN_MEM_KIB:?operator-selected available RAM threshold in KiB}"
+case "$EF_SCALE_ROOT:$EF_SCALE_INPUT_SOURCE" in /*:/*) ;; *) exit 2;; esac
+case "$EF_SCALE_MIN_MEM_KIB" in ''|*[!0-9]*) exit 2;; esac
+[ "$EF_SCALE_MIN_MEM_KIB" -ge 4194304 ]
+s=$(realpath "$EF_SCALE_ROOT")
+f=$(realpath "$EF_SCALE_INPUT_SOURCE")
+[ "$(id -u)" = "$(stat -c %u "$s")" ]
+[ "$(stat -c %a "$s")" = 700 ]
+# All writable roots are real, owned directories on one already checked volume.
+dev=$(stat -c %d "$s")
+for dir in "$s/author" "$s/output" "$s/app" "$s/data"; do
+  [ ! -L "$dir" ] && [ "$(realpath "$dir")" = "$dir" ]
+  [ "$(stat -c %u "$dir")" = "$(id -u)" ] && [ "$(stat -c %d "$dir")" = "$dev" ]
+done
+[ "$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)" -ge "$EF_SCALE_MIN_MEM_KIB" ]
+[ "$(df -Pk "$s" | awk 'NR==2 {print $4}')" -ge 3000000 ]
+printf '%s  %s\n' 5c8d20a3c9e6752da8f46872a900ca7b2583124c8356e53db9fe86d3c4714419 "$f/author.mjs" | sha256sum -c -
+printf '%s  %s\n' 9f012779d6dcc0c36a36b11eb28ead440ff58c87a277c3379144bd8dac44f775 "$f/host.test.mjs" | sha256sum -c -
+printf '%s  %s\n' 22f4d01267a04c4b7447ca05f1ec548f5c5e902bd30534a9f5df528525df64c4 "$s/author/pnpm-lock.yaml" | sha256sum -c -
+printf '%s  %s\n' b01aa3bf73bf65f343c7a905e6ede682f9f7d8694d89624f2457c079d879f130 "$s/app/pnpm-lock.yaml" | sha256sum -c -
+[ "$(node --version)" = v26.12.1 ]
+[ ! -e "$s/author-200.stdout" ] && [ ! -e "$s/author-200.stderr" ] && [ ! -e "$s/host-200.log" ] && [ ! -e "$s/app/scale-200.test.mjs" ]
+# Source was copied from the retained exact #178 Notes snapshot; refuse unexpected edits.
+diff -qr "$s/app/src" "$s/../hana-received/ef-hana-a3-2f477/fixtures/notes/src"
+# Recheck that the installed bytes still match exact approved archives, without writing to them.
+python3 - "$s" <<'PY'
+import hashlib,pathlib,sys,tarfile
+s=pathlib.Path(sys.argv[1]); r=s.parent
+items=[(s/'author','@extension-foundation/core',r/'archives/extension-foundation-core-0.2.0.tgz','a99fbe08eeb56fd74955dd6f4d5a7308173f94b0b7d5ca4f18485128bf9f7114'),(s/'author','@extension-foundation/kit',r/'archives/extension-foundation-kit-0.2.0.tgz','321847fb3d85fc2f36720af0f61acb9653ef2e9a03fa1c5060760b55aeea72ef'),(s/'app','@extension-foundation/core',r/'hana-received/ef-hana-a3-2f477/archives/core.tgz','a99fbe08eeb56fd74955dd6f4d5a7308173f94b0b7d5ca4f18485128bf9f7114'),(s/'app','@extension-foundation/host',r/'hana-received/ef-hana-a3-2f477/archives/host.tgz','d44a0815664d570cf12f46d0426e7005e68c269fc94655f79a9ded63ca1abaa0')]
+for base,name,archive,expected in items:
+ assert hashlib.sha256(archive.read_bytes()).hexdigest()==expected,name
+ with tarfile.open(archive) as tar:
+  files=[m for m in tar if m.isfile()]
+  for member in files:
+   installed=base/'node_modules'/name/member.name.removeprefix('package/')
+   assert installed.is_file() and hashlib.sha256(installed.read_bytes()).digest()==hashlib.sha256(tar.extractfile(member).read()).digest(),str(installed)
+  print(base.name,name,len(files),'verified')
+PY
+# Scratch and compiler caches live under the same private verified volume; retain on failure.
+TMPDIR=$(mktemp -d "$s/tmp-200-XXXXXX")
+[ "$(stat -c %d "$TMPDIR")" = "$dev" ] && [ "$(stat -c %a "$TMPDIR")" = 700 ]
+mkdir -m 700 "$TMPDIR/xdg-cache"
+XDG_CACHE_HOME="$TMPDIR/xdg-cache"
+export TMPDIR XDG_CACHE_HOME
+export EF_SCALE_AUTHOR="$s/author" EF_SCALE_OUTPUT="$s/output" EF_SCALE_COUNT=200 EF_SCALE_MIN_FREE_BYTES=3072000000 EF_SCALE_BUILD_BUDGET_MS=1800000 EF_SCALE_RUN_BUDGET_MS=1800000 EF_SCALE_DATA_PARENT="$s/data"
+# Archive and per-item progress are retained even if pack fails. No automatic retry.
+node "$f/author.mjs" > "$s/author-200.stdout" 2> "$s/author-200.stderr"
+EF_SCALE_INPUT=$(node -e 'const f=require("node:fs");const p=JSON.parse(f.readFileSync(process.argv[1],"utf8"));if(p.status!=="prepared"||p.count!==200)process.exit(1);console.log(p.manifest)' "$s/author-200.stdout")
+export EF_SCALE_INPUT
+[ "$(df -Pk "$s" | awk 'NR==2 {print $4}')" -ge 3000000 ]
+cp "$f/host.test.mjs" "$s/app/scale-200.test.mjs"
+cd "$s/app"
+# The test holds its original owner alive on uncertain startup/cleanup; do not kill it.
+node --test --test-concurrency=1 scale-200.test.mjs > "$s/host-200.log" 2>&1
+sha256sum "$s/author-200.stdout" "$s/author-200.stderr" "$EF_SCALE_INPUT" "$s/host-200.log"

@@ -16,6 +16,7 @@ packageRoots:
   - fixtures/packaged-browser
   - fixtures/independent-scale-host
   - fixtures/notes
+  - fixtures/workspace
   - fixtures/notes-contract
   - fixtures/plugins/acme-projects
   - fixtures/plugins/bob-history
@@ -51,6 +52,8 @@ governedRoots:
   - packages/host/test
   - packages/kit/src
   - packages/kit/test
+  - fixtures/workspace/src
+  - fixtures/workspace/test
   - fixtures/notes/src
   - fixtures/notes/e2e
   - fixtures/notes/desktop
@@ -63,6 +66,52 @@ governedRoots:
   - fixtures/plugins/eve-leak
   - fixtures/plugins/hana-desk
 boundaries:
+  # Only this TEST loader imports a file materialized from verified package bytes.
+  - id: repository.fixture-workspace-verified-loader
+    dependencyMode: development
+    roots:
+      - fixtures/workspace/src/verified-loader.ts
+    entrypoints:
+      - fixtures/workspace/src/verified-loader.ts
+    allow:
+      boundaries: []
+      builtins: []
+      packages: []
+      runtimeReferences:
+        - dynamic
+  - id: repository.fixture-workspace-storage
+    dependencyMode: development
+    roots:
+      - fixtures/workspace/src/plugin-storage.ts
+      - fixtures/workspace/src/application-data.ts
+      - fixtures/workspace/src/application-policy.ts
+      - fixtures/workspace/src/application.ts
+      - fixtures/workspace/test
+    entrypoints:
+      - fixtures/workspace/src/plugin-storage.ts
+      - fixtures/workspace/src/application-data.ts
+      - fixtures/workspace/src/application-policy.ts
+      - fixtures/workspace/src/application.ts
+      - fixtures/workspace/test/plugin-storage.test.ts
+      - fixtures/workspace/test/application-data.test.ts
+      - fixtures/workspace/test/plugin-storage-input.test.ts
+    allow:
+      boundaries:
+        - repository.fixture-workspace-verified-loader
+      builtins:
+        - node:assert/strict
+        - node:child_process
+        - node:util
+        - node:crypto
+        - node:fs/promises
+        - node:url
+        - node:path
+        - node:test
+      packages:
+        - "@extension-foundation/core"
+        - "@extension-foundation/host"
+        - pg
+      runtimeReferences: []
   - id: repository.fixture-hana-desk
     dependencyMode: development
     roots:
@@ -845,6 +894,11 @@ boundaries:
       - tests/qualification/artifact/authoring-kit.qualification.ts
       - tests/qualification/artifact/project-execution.ts
       - tests/qualification/artifact/project-postgres.ts
+      - tests/qualification/artifact/workspace-storage-prerequisite.ts
+      - tests/qualification/artifact/workspace-installed-join.ts
+      - tests/qualification/artifact/workspace-paired-owner.ts
+      - tests/qualification/artifact/workspace-paired-channel.ts
+      - tests/qualification/artifact/workspace-paired-channel.test.ts
       - tests/qualification/artifact/lmu-postgres-host-proxy.ts
       - tests/qualification/artifact/project-kit.ts
       - tests/qualification/artifact/project-packet.ts
@@ -1010,6 +1064,7 @@ boundaries:
         - node:vm
         - node:worker_threads
         - node:process
+        - node:stream
         - node:module
       runtimeReferences: []
   - id: repository.composed-review-consumer

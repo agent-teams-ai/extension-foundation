@@ -1,0 +1,32 @@
+import { openWorkspaceStorage } from './workspace/plugin-storage.ts'
+
+// TEST child. Parent must durably record our PID before granting the start.
+const start = await new Promise<void>((resolve, reject) => {
+  const timer = setTimeout(() => { cleanup(); reject(new Error('workspace-test-contender-start-timeout')) }, 60000)
+  const onMessage = (value: unknown) => {
+    if (value !== 'start') { cleanup(); reject(new Error('workspace-test-contender-start-invalid')); return }
+    cleanup(); resolve()
+  }
+  const onDisconnect = () => { cleanup(); reject(new Error('workspace-test-contender-owner-disconnected')) }
+  const cleanup = () => { clearTimeout(timer); process.off('message', onMessage); process.off('disconnect', onDisconnect) }
+  process.once('message', onMessage); process.once('disconnect', onDisconnect)
+})
+void start
+const socket = process.env['EF_WORKSPACE_TEST_SOCKET'], database = process.env['EF_WORKSPACE_TEST_DATA_DIR']
+const key = process.env['EF_WORKSPACE_TEST_KEY_FILE']
+if (!socket || !database || !key || process.send === undefined) throw new Error('workspace-test-contender-input-invalid')
+let owner: Awaited<ReturnType<typeof openWorkspaceStorage>> | undefined
+try {
+  owner = await openWorkspaceStorage({ host: socket, database: 'postgres', user: 'ef_owner' }, { dataDirectory: database, secretKeyFile: key })
+} catch (error) {
+  if (!(error instanceof Error) || error.message !== 'workspace-test-owner-busy') throw error
+  process.send({ kind: 'refused', code: 'workspace-test-owner-busy', pid: process.pid })
+}
+if (owner !== undefined) {
+  // An unexpected acquisition is never a success; settle that acquired owner.
+  await owner.close()
+  await owner.cleanupExecution()
+  process.send({ kind: 'unexpected-acquisition', pid: process.pid })
+  process.exitCode = 1
+}
+process.disconnect?.()

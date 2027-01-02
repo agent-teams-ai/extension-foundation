@@ -1,0 +1,256 @@
+// TEST-only JSONL supervisor. Child endpoints own application resources and closure.
+// Explicit inputs are pinned synthetic endpoint scripts and immutable d808 archive.
+import { createHash, randomBytes } from 'node:crypto'
+import { execFile, spawn } from 'node:child_process'
+import { constants, createReadStream } from 'node:fs'
+import { lstat, mkdtemp, mkdir, open, realpath } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { promisify, TextDecoder } from 'node:util'
+
+const D808 = 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750'
+const LIMIT = 16 * 1024
+const TIMEOUT = 30000
+const testProject = 'P7'
+const testTitle = 'Review history'
+const bad = reason => { throw new Error(`p43-${reason}`) }
+const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const required = key => {
+  const value = process.env[key]
+  if (!value || !isAbsolute(value)) bad(`absolute-${key}-required`)
+  return value
+}
+const digest = path => new Promise((resolveDigest, reject) => {
+  const hash = createHash('sha256'), file = createReadStream(path)
+  file.on('error', reject); file.on('data', chunk => hash.update(chunk)); file.on('end', () => resolveDigest(hash.digest('hex')))
+})
+const within = (root, path) => {
+  const child = relative(root, path)
+  return child === '' || (!child.startsWith(`..${sep}`) && child !== '..' && !isAbsolute(child))
+}
+const ps = promisify(execFile)
+async function parentPid(pid) {
+  if (!Number.isSafeInteger(pid) || pid < 2) bad('nested-pid-invalid')
+  const { stdout } = await ps('/bin/ps', ['-o', 'ppid=', '-p', String(pid)], { timeout: 2000, maxBuffer: 1024 })
+  const text = stdout.trim()
+  if (!/^[0-9]+$/.test(text)) bad('nested-parent-unavailable')
+  return Number(text)
+}
+async function ownedFile(path, folder) {
+  if (typeof path !== 'string' || !isAbsolute(path)) bad('nested-path-invalid')
+  const actual = await realpath(path)
+  if (actual !== resolve(path) || !within(await realpath(folder), actual)) bad('nested-path-outside-owner')
+  const info = await lstat(path)
+  if (!info.isFile() || info.isSymbolicLink() || (info.mode & 0o077) !== 0 || (process.getuid && info.uid !== process.getuid())) bad('nested-file-not-owned')
+  return actual
+}
+const limit = (promise, reason) => {
+  let timer
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`p43-${reason}-unresolved`)), TIMEOUT) })])
+    .finally(() => clearTimeout(timer))
+}
+async function durable(path, value) {
+  const file = await open(path, 'wx', 0o600)
+  try { await file.writeFile(JSON.stringify(value) + '\n'); await file.sync() } finally { await file.close() }
+  const directory = await open(dirname(path), 'r')
+  try { await directory.sync() } finally { await directory.close() }
+}
+
+class Endpoint {
+  #child; #buffer = Buffer.alloc(0); #pending; #next = 0; #failure; #readyResolve; #readyReject; #ready;
+  #exitResolve; #exitReject; #exit; #exited = false; #stderr; #role; #folder
+  constructor(role, child, stderr, folder) {
+    this.#role = role; this.#child = child; this.#stderr = stderr; this.#folder = folder
+    this.#ready = new Promise((yes, no) => { this.#readyResolve = yes; this.#readyReject = no }); this.#ready.catch(() => {})
+    this.#exit = new Promise((yes, no) => { this.#exitResolve = yes; this.#exitReject = no }); this.#exit.catch(() => {})
+    child.once('error', error => { this.#fail(error); this.#exitReject(error) })
+    child.once('exit', (code, signal) => { this.#exited = true; this.#exitResolve({ code, signal }); if (this.#pending) this.#fail(new Error(`p43-${role}-early-exit`)) })
+    child.stdin.on('error', error => this.#fail(error))
+    child.stdout.on('error', error => this.#fail(error))
+    child.stdout.on('data', bytes => this.#accept(bytes))
+    child.stdout.on('end', () => { if (this.#buffer.length !== 0) this.#fail(new Error(`p43-${role}-truncated-frame`)) })
+  }
+  #fail(error) {
+    if (this.#failure) return
+    this.#failure = error; this.#readyReject(error)
+    if (this.#pending) { this.#pending.reject(error); this.#pending = undefined }
+  }
+  #accept(bytes) {
+    if (this.#failure) return
+    this.#buffer = Buffer.concat([this.#buffer, bytes])
+    for (;;) {
+      const at = this.#buffer.indexOf(10)
+      if (at < 0) { if (this.#buffer.length > LIMIT) this.#fail(new Error(`p43-${this.#role}-frame-too-large`)); return }
+      if (at === 0 || at > LIMIT) { this.#fail(new Error(`p43-${this.#role}-frame-size`)); return }
+      const frame = this.#buffer.subarray(0, at); this.#buffer = this.#buffer.subarray(at + 1)
+      let message
+      try { message = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(frame)) } catch { this.#fail(new Error(`p43-${this.#role}-bad-json`)); return }
+      if (!plain(message)) { this.#fail(new Error(`p43-${this.#role}-bad-frame`)); return }
+      if (message.kind === 'ready') {
+        if (!this.#readyResolve) { this.#fail(new Error(`p43-${this.#role}-duplicate-ready`)); return }
+        this.#readyResolve(message); this.#readyResolve = undefined; continue
+      }
+      if (!this.#pending || message.id !== this.#pending.id || typeof message.ok !== 'boolean') {
+        this.#fail(new Error(`p43-${this.#role}-unexpected-reply`)); return
+      }
+      const pending = this.#pending; this.#pending = undefined
+      if (message.ok === true && plain(message.result)) pending.resolve(message.result)
+      else if (message.ok === false && typeof message.code === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(message.code)) pending.reject(Object.assign(new Error(`p43-${this.#role}-${message.code}`), { code: message.code }))
+      else pending.reject(new Error(`p43-${this.#role}-invalid-reply`))
+    }
+  }
+  async request(command) {
+    if (this.#failure) throw this.#failure
+    if (this.#pending || this.#exited) bad(`${this.#role}-not-available`)
+    const id = ++this.#next
+    const response = new Promise((resolveResponse, reject) => { this.#pending = { id, resolve: resolveResponse, reject } })
+    const frame = JSON.stringify({ id, command }) + '\n'
+    if (Buffer.byteLength(frame) > LIMIT) bad('outgoing-frame-too-large')
+    this.#child.stdin.write(frame)
+    return limit(response, `${this.#role}-${command}`)
+  }
+  ready() { return limit(this.#ready, `${this.#role}-ready`) }
+  async close(expectedHostPid) {
+    const report = await this.request('close')
+    if (report.complete !== true || report.settled !== true) bad(`${this.#role}-cleanup-unsettled`)
+    if (this.#role === 'workspace') {
+      if (report.hostPid !== expectedHostPid || !plain(report.hostExit) || report.hostExit.code !== 0
+        || report.hostExit.signal !== null || report.postgresStopped !== true) bad('workspace-inner-cleanup-unsettled')
+      try { process.kill(expectedHostPid, 0); bad('workspace-host-still-running') }
+      catch (error) { if (!plain(error) || error.code !== 'ESRCH') throw error }
+    }
+    this.#child.stdin.end()
+    const result = await limit(this.#exit, `${this.#role}-exit`)
+    if (result.code !== 0 || result.signal !== null) bad(`${this.#role}-exit-failed`)
+    await this.#stderr.close()
+  }
+  // A timeout is not cancellation. Request EOF, retain handle and resources, never kill.
+  abandon() {
+    if (!this.#exited) this.#child.stdin.end()
+    this.#child.unref()
+    this.#child.stdin.unref?.(); this.#child.stdout.unref?.()
+    void this.#stderr.close().catch(() => {})
+  }
+  get folder() { return this.#folder }
+  get pid() { return this.#child.pid }
+}
+
+const tasks = result => {
+  if (!Array.isArray(result.tasks)) bad('snapshot-tasks-missing')
+  const output = new Map()
+  for (const row of result.tasks) {
+    if (!plain(row) || typeof row.id !== 'string' || !row.id || typeof row.project !== 'string' || typeof row.title !== 'string' || output.has(row.id)) bad('snapshot-task-invalid')
+    output.set(row.id, { id: row.id, project: row.project, title: row.title })
+  }
+  return output
+}
+const same = (a, b) => a.size === b.size && [...a].every(([id, row]) => JSON.stringify(b.get(id)) === JSON.stringify(row))
+const assertAdded = (before, after, result) => {
+  if (result.actor !== 'local' || result.contribution !== 'bob/history/tab' || result.target !== 'acme/projects/create-task'
+    || result.effect !== 'app/issues.create' || typeof result.taskId !== 'string' || before.has(result.taskId)) bad('action-proof-invalid')
+  const next = new Map(after); const row = next.get(result.taskId); next.delete(result.taskId)
+  if (!row || row.project !== testProject || row.title !== testTitle || !same(before, next)) bad('action-write-mismatch')
+}
+async function changed(endpoint, other, ownBefore, otherBefore) {
+  const action = await endpoint.request('action')
+  const ownAfter = tasks(await endpoint.request('snapshot'))
+  const otherAfter = tasks(await other.request('snapshot'))
+  assertAdded(ownBefore, ownAfter, action)
+  if (!same(otherBefore, otherAfter)) bad('other-owner-changed')
+  return ownAfter
+}
+const history = result => {
+  if (result.kind !== 'found' || result.projectId !== testProject || !Number.isSafeInteger(result.revision) || result.revision < 5
+    || !Array.isArray(result.entries) || !result.entries.some(entry => plain(entry) && entry.projectId === 'P7'
+      && entry.previousName === 'Маяк' && entry.name === 'Парус' && entry.revision === 5)) bad('history-proof-invalid')
+}
+
+async function main() {
+  if (process.env.P43_TEST_ONLY !== '1') bad('test-only-required')
+  const parent = await realpath(required('P43_SCRATCH_PARENT'))
+  const archive = await realpath(required('P43_BOB_ARCHIVE'))
+  const notesScript = await realpath(required('P43_NOTES_SCRIPT'))
+  const workspaceScript = await realpath(required('P43_WORKSPACE_SCRIPT'))
+  if (notesScript === workspaceScript || basename(notesScript) === '' || basename(workspaceScript) === '') bad('distinct-endpoints-required')
+  const expectedNotes = process.env.P43_NOTES_SCRIPT_SHA256, expectedWorkspace = process.env.P43_WORKSPACE_SCRIPT_SHA256
+  if (!/^[a-f0-9]{64}$/.test(expectedNotes ?? '') || !/^[a-f0-9]{64}$/.test(expectedWorkspace ?? '')) bad('pinned-endpoints-required')
+  if (await digest(archive) !== D808 || await digest(notesScript) !== expectedNotes || await digest(workspaceScript) !== expectedWorkspace) bad('input-hash-mismatch')
+  const root = await mkdtemp(join(parent, 'ef-p43-two-process-'))
+  await durable(join(root, '.owner.json'), { owner: 'extension-foundation', classification: 'TEST', purpose: 'p43-independent-processes', archiveSha256: D808, supervisorPid: process.pid })
+  const endpoints = []
+  let success = false
+  try {
+    const nonces = new Map()
+    for (const [role, script, scriptSha256] of [['notes', notesScript, expectedNotes], ['workspace', workspaceScript, expectedWorkspace]]) {
+      const nonce = randomBytes(24).toString('hex'); nonces.set(role, nonce)
+      const folder = join(root, role); await mkdir(folder, { mode: 0o700 })
+      const stderr = await open(join(folder, 'stderr.log'), 'wx', 0o600)
+      const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => ['PATH', 'HOME', 'TMPDIR', 'EF_C33_INPUT', 'EF_PROJECT_POSTGRES_BIN', 'EF_WORKSPACE_JOIN_APP'].includes(name)))
+      const child = spawn(process.execPath, [script], { cwd: folder, env: { ...env, P43_TEST_ONLY: '1', P43_APP: role, P43_CHILD_ROOT: folder, P43_BOB_ARCHIVE: archive, P43_CHILD_NONCE: nonce }, stdio: ['pipe', 'pipe', stderr.fd] })
+      const endpoint = new Endpoint(role, child, stderr, folder); endpoints.push(endpoint)
+      if (!child.pid) bad(`${role}-spawn-failed`)
+      // No child may acquire resources until this handle has reached stable storage.
+      await durable(join(folder, 'child-handle.json'), { role, pid: child.pid, script, scriptSha256, archiveSha256: D808, root: folder, nonce })
+    }
+    const [notes, workspace] = endpoints
+    if (await digest(archive) !== D808) bad('archive-changed-before-notes-start')
+    await notes.request('start')
+    const prepared = await workspace.request('prepare')
+    if (prepared.prepared !== true || prepared.ownerPid !== workspace.pid || prepared.nonce !== nonces.get('workspace')
+      || !Number.isSafeInteger(prepared.hostPid) || prepared.hostPid < 2 || prepared.hostPid === workspace.pid) bad('workspace-prepared-invalid')
+    const handle = await ownedFile(prepared.handle, workspace.folder)
+    const marker = await ownedFile(prepared.marker, workspace.folder)
+    const file = await open(handle, constants.O_RDONLY | constants.O_NOFOLLOW)
+    let nested
+    try {
+      const info = await file.stat()
+      if (info.size > LIMIT) bad('workspace-nested-handle-too-large')
+      nested = JSON.parse(await file.readFile('utf8'))
+    } finally { await file.close() }
+    if (!plain(nested) || nested.pid !== prepared.hostPid || nested.ownerPid !== workspace.pid || nested.nonce !== nonces.get('workspace')
+      || nested.root !== workspace.folder || nested.marker !== marker || await parentPid(prepared.hostPid) !== workspace.pid) bad('workspace-nested-handle-invalid')
+    await durable(join(workspace.folder, 'supervisor-nested-handle.json'), { ownerPid: workspace.pid, hostPid: prepared.hostPid, handle, marker, nonce: prepared.nonce })
+    if (await digest(archive) !== D808) bad('archive-changed-before-workspace-start')
+    await workspace.request('start')
+    const [n, w] = await Promise.all([notes.ready(), workspace.ready()])
+    for (const [ready, role, endpoint] of [[n, 'notes', notes], [w, 'workspace', workspace]]) {
+      if (ready.protocol !== 1 || ready.app !== role || ready.archiveSha256 !== D808 || ready.actor !== 'local'
+        || ready.contribution !== 'bob/history/tab' || ready.nonce !== nonces.get(role)
+        || (role === 'notes' ? ready.pid !== endpoint.pid : ready.pid !== prepared.hostPid || ready.ownerPid !== endpoint.pid)
+        || typeof ready.dataRoot !== 'string' || !isAbsolute(ready.dataRoot) || typeof ready.dataIdentity !== 'string' || !ready.dataIdentity) bad(`${role}-ready-invalid`)
+      const actual = await realpath(ready.dataRoot)
+      if (actual !== resolve(ready.dataRoot) || !within(await realpath(endpoint.folder), actual)) bad(`${role}-data-root-invalid`)
+    }
+    if (await parentPid(w.pid) !== workspace.pid) bad('workspace-host-reparented')
+    if (n.pid === w.pid || n.dataIdentity === w.dataIdentity || within(n.dataRoot, w.dataRoot) || within(w.dataRoot, n.dataRoot)) bad('owners-not-independent')
+    let a = tasks(await notes.request('snapshot')), b = tasks(await workspace.request('snapshot'))
+    a = await changed(notes, workspace, a, b)
+    b = await changed(workspace, notes, b, a)
+    const denied = await workspace.request('deny')
+    if (denied.target !== 'app/issues.create' || denied.allowed !== false) bad('workspace-deny-not-applied')
+    try { await workspace.request('action'); bad('workspace-denial-missing') } catch (error) { if (error.code !== 'denied') throw error }
+    if (!same(b, tasks(await workspace.request('snapshot')))) bad('workspace-denied-wrote')
+    a = await changed(notes, workspace, a, b)
+    const restored = await workspace.request('restore')
+    if (restored.target !== 'app/issues.create' || restored.allowed !== true) bad('workspace-restore-not-applied')
+    const disabled = await notes.request('disable')
+    if (disabled.plugin !== 'bob/history' || disabled.enabled !== false || disabled.oldView !== 'unavailable') bad('notes-disable-not-observed')
+    await notes.close()
+    history(await workspace.request('readHistory'))
+    const finalAction = await workspace.request('action')
+    const final = tasks(await workspace.request('snapshot'))
+    assertAdded(b, final, finalAction)
+    await workspace.close(w.pid)
+    await durable(join(root, 'receipt.json'), { result: 'orchestration-assertions-passed', archiveSha256: D808, notesPid: n.pid, workspacePid: w.pid,
+      notesDataIdentity: n.dataIdentity, workspaceDataIdentity: w.dataIdentity, scope: 'synthetic-logical-disable-then-host-close',
+      limitation: 'physical-disable-cleanup-with-notes-host-open-not-proven' })
+    success = true
+    process.stdout.write(`Supervisor assertions passed; endpoint provenance and runtime qualification remain separate; evidence ${root}\n`)
+  } finally {
+    if (!success) {
+      for (const endpoint of endpoints) endpoint.abandon()
+      process.stderr.write(`P4.3 unresolved or failed; retained owner handles and data: ${root}\n`)
+    }
+  }
+}
+
+await main()

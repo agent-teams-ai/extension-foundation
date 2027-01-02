@@ -1,0 +1,46 @@
+--- paired-child.ts
++++ paired-child.ts
+@@ -78,7 +78,9 @@
+   const ownerRoot = await realpath(root)
+   const dataRoot = await realpath(database)
+   if (!dataRoot.startsWith(ownerRoot + '/') || !(await realpath(marker)).startsWith(ownerRoot + '/')) throw new Error('paired-root-invalid')
+-  const fixture = JSON.parse(await readFile(join(input, 'fixture.json'), 'utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }, { seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }] }
++  const fixtureBytes = await readFile(join(input, 'fixture.json'))
++  assert.equal(createHash('sha256').update(fixtureBytes).digest('hex'), '80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7')
++  const fixture = JSON.parse(fixtureBytes.toString('utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }, { seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult]; historyAfterFirst: Json }] }
+   const [first, other] = fixture.projects
+   const acme = join(input, 'acme.plugin.tgz'), bob = bobArchive
+   const hash = async (path: string) => createHash('sha256').update(await readFile(path)).digest('hex')
+@@ -152,7 +154,14 @@
+         object: 'every', lasts: 'always', everyone: true }], admin)
+     }
+     assert.deepEqual(await projects.renameProject(first.commands[0], { signal: runSignal }), first.commandResults[0])
++    assert.deepEqual(await projects.renameProject(first.commands[1], { signal: runSignal }), first.commandResults[1])
+     assert.deepEqual(await projects.renameProject(other.commands[0], { signal: runSignal }), other.commandResults[0])
++    // Read the app-owned GM store through its typed port; this is a snapshot,
++    // not a Host capability call or an authorization witness.
++    const project = await left.port.read({ projectId: first.seed.projectId }, { signal: runSignal })
++    assert.ok(project)
++    assert.equal(project.name, first.commands[1].name)
++    const initialProject = { id: first.seed.projectId, name: project.name }
+     dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'https://test.invalid/' })
+     const documentOwner = dom
+     Object.assign(globalThis, { window: dom.window, document: dom.window.document, Document: dom.window.Document,
+@@ -227,7 +236,7 @@
+       return Promise.resolve(context.projects.readHistory({ projectId: project }))
+     }
+     const a = await connect(areaA, 'org-a', admin, 'P7'), b = await connect(areaB, 'org-b', admin, 'P8')
+-    await waitText(a.element, first.commands[0].name); await waitText(b.element, other.commands[0].name)
++    await waitText(a.element, first.commands[1].name); await waitText(b.element, other.commands[0].name)
+     assert.equal(a.loads(), 1); assert.equal(b.loads(), 1)
+     assert.ok(seen.some(row => row.area === 'org-a' && row.person === 'local' && row.caller === 'bob/history'))
+     assert.ok(seen.some(row => row.area === 'org-b' && row.person === 'local' && row.caller === 'bob/history'))
+@@ -238,7 +247,7 @@
+     const dataIdentity = createHash('sha256').update('workspace-pg-test\0').update(ports.clusterIdentity).digest('hex')
+     send({ id: 2, ok: true, result: { started: true } })
+     send({ kind: 'ready', protocol: 1, app: 'workspace', pid: process.pid, ownerPid, nonce,
+-      archiveSha256: await hash(bob), actor: admin.id, contribution: 'bob/history/tab', dataRoot, dataIdentity })
++      archiveSha256: await hash(bob), actor: admin.id, contribution: 'bob/history/tab', dataRoot, dataIdentity, initialProject })
+     inbox.done()
+     const ids = new Set<number>([2])
+     for (;;) {

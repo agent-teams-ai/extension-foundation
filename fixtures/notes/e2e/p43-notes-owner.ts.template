@@ -1,0 +1,332 @@
+// P4.3 TEST owner, materialized beside src/ and gm/ in the isolated C3 installation.
+// No acquisition occurs before the supervisor's start gate.
+import { createHash } from 'node:crypto'
+import assert from 'node:assert/strict'
+import { readFile, realpath, mkdtemp, stat } from 'node:fs/promises'
+import { isAbsolute, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { JSDOM } from 'jsdom'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { assemblyFor } from '@get-modular/assembly'
+import { describeCapability, type Json } from '@extension-foundation/core'
+import { HostError, type Capabilities, type PluginFiles } from '@extension-foundation/host'
+import { createStyleOwner } from '@extension-foundation/host/dom'
+import { PluginHost, Place, type PlacePoint } from '@extension-foundation/host/react'
+import { createPluginClient } from '@extension-foundation/host/client'
+import { projectTabs } from '@acme/projects-contract'
+import { readHistoryCapability, readHistoryInput } from '@test/projects-history-contract'
+import { Compile } from 'typebox/compile'
+import { openApplication } from './src/application.ts'
+import { testAssetOwner } from './e2e/asset-owner.ts'
+import { local } from './src/commands.ts'
+import { composeProjectsBorrowed } from './gm/composition/projects-borrowed.root.ts'
+import { createProjectWriteAuthority } from './gm/features/projects/composition/write-authority.ts'
+import { ProjectSession, ProjectStore, type ProjectsCapabilities } from './gm/features/projects/composition/projects.contracts.ts'
+import { nodeProjectStoreFiles } from './gm/features/projects/adapters/outbound/store-file/node-project-store-files.ts'
+import type { ProjectSnapshot } from './gm/features/projects/contracts/project-store.ts'
+import type { RenameInput, RenameResult } from './gm/features/projects/contracts/projects.ts'
+import { openFileProjectStore } from './gm/features/projects/composition/store-file-adapter.ts'
+
+const suppliedRoot = process.env['P43_CHILD_ROOT'], input = process.env['EF_C33_INPUT'], bob = process.env['P43_BOB_ARCHIVE'], nonce = process.env['P43_CHILD_NONCE']
+if (process.env['P43_TEST_ONLY'] !== '1' || process.env['P43_APP'] !== 'notes' || suppliedRoot === undefined || input === undefined || bob === undefined || nonce === undefined || !/^[0-9a-f]{48}$/u.test(nonce) || !isAbsolute(suppliedRoot) || !isAbsolute(input) || !isAbsolute(bob)) throw new Error('p43-config-required')
+const DATA_ROOT = suppliedRoot, INPUT = input, BOB = bob
+const MAX = 16384
+const digest = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+const expected = [
+  { file: 'acme.plugin.tgz', id: 'acme/projects', sha: '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453' },
+  { file: 'bob.plugin.tgz', id: 'bob/history', sha: 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750' },
+] as const
+const objectOf = (type: string) => ({ type, id: ['P7'] })
+const historyDescriptor = describeCapability(readHistoryCapability, digest)
+const validateHistory = Compile(readHistoryInput)
+let allowed = true, startAttempted = false, initialized = false, failed = false
+let app: Awaited<ReturnType<typeof openApplication>> | undefined
+let store: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
+let borrowedFiles: Pick<PluginFiles, 'read'> | undefined
+// The owner remains reachable on uncertain construction/close; no external resource is force-released.
+let retainedFailure: unknown
+let retention: NodeJS.Timeout | undefined
+let hostEntering = false, closed = false
+let connection: Awaited<ReturnType<Awaited<ReturnType<typeof openApplication>>['area']['connect']>> | undefined
+let client: ReturnType<typeof createPluginClient> | undefined
+let dom: JSDOM | undefined, root: ReturnType<typeof createRoot> | undefined
+let context: unknown, sourceReference: string | undefined
+let receive: (frame: string) => void = () => {}
+let action: { id?: number; activity?: string; effectId?: string; duplicateEffect?: true; finish: (value: unknown) => void } | undefined
+const authority = new AbortController()
+
+async function waitFor<T>(read: () => T | undefined, watch: (f: () => void) => () => void, accept: (v: T) => boolean): Promise<T> {
+  const first = read(); if (first !== undefined && accept(first)) return first
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => { stop(); reject(new Error('p43-view-timeout')) }, 10000)
+    const stop = watch(() => { const value = read(); if (value !== undefined && accept(value)) { clearTimeout(timer); stop(); resolve(value) } })
+  })
+}
+async function start() {
+  if (startAttempted) throw new Error('p43-start-once')
+  startAttempted = true
+  const rootPath = await realpath(DATA_ROOT)
+  if (rootPath !== DATA_ROOT) throw new Error('p43-root-not-canonical')
+  for (const item of expected) if (digest(await readFile(item.id === 'bob/history' ? BOB : join(INPUT, item.file))) !== item.sha) throw new Error('p43-archive-mismatch')
+  const fixtureBytes = await readFile(join(INPUT, 'fixture.json'))
+  if (digest(fixtureBytes) !== '80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7') throw new Error('p43-fixture-mismatch')
+  const fixture = JSON.parse(fixtureBytes.toString('utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput, RenameInput]; commandResults: readonly [RenameResult, RenameResult] }] }
+  // Keep this existing process alive while its physical owners are unsettled.
+  retention = setInterval(() => {}, 2147483647)
+  try {
+    store = await openFileProjectStore(fixture.projects[0].seed, authority.signal, {
+      ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(rootPath, 'gm-')),
+    })
+    const writer = createProjectWriteAuthority(['P7'])
+    const prepared = await composeProjectsBorrowed(assemblyFor<ProjectsCapabilities>())
+    if (prepared.status !== 'prepared') throw new Error('p43-gm-prepare')
+    const built = await prepared.prepared.run({ inputs: { store: { [ProjectStore.id]: store.port },
+      session: { [ProjectSession.id]: { readableProjectIds: ['P7'], writeAuthority: writer.authority } } }, signal: authority.signal })
+    if (built.status !== 'succeeded') throw new Error('p43-gm-start')
+    const gm = built.roots.projects
+    assert.deepEqual(await gm.renameProject(fixture.projects[0].commands[0], { signal: authority.signal }), fixture.projects[0].commandResults[0])
+    const capabilities = (base: Capabilities): Capabilities => ({
+      list: () => [...base.list(), historyDescriptor],
+      run: async (id, value, origin) => {
+        if (id === 'app/issues.create' && !allowed) throw new HostError('denied', undefined, 'p43-write-denied', 'never')
+        if (id !== historyDescriptor.id) {
+          const result = await base.run(id, value, origin)
+          if (id === 'app/issues.create' && action?.id !== undefined && origin.subject.kind === 'person' && origin.subject.id === 'local' &&
+              origin.caller?.plugin === 'acme/projects' && origin.caller.contribution === 'acme/projects/main' && typeof value === 'object' && value !== null &&
+              !Array.isArray(value) && 'project' in value && value.project === 'P7' && 'title' in value && value.title === 'Review history' &&
+              typeof result === 'object' && result !== null && !Array.isArray(result) && 'id' in result && typeof result.id === 'string') {
+            if (action.activity !== undefined) action.duplicateEffect = true
+            else { action.activity = origin.activity; action.effectId = result.id }
+          }
+          return result
+        }
+        if (!validateHistory.Check(value)) throw new Error('p43-invalid-history-input')
+        return gm.readHistory(value, { signal: origin.signal })
+      },
+    })
+    hostEntering = true
+    app = await openApplication(rootPath, { testProject: { capabilities, opening: () => undefined }, borrow: value => { borrowedFiles = value.files } })
+    const { area } = app
+    // Stable filesystem identity for the application-opened SQLite profile, not a content hash.
+    const database = await realpath(join(rootPath, 'notes.db'))
+    if (database !== join(rootPath, 'notes.db')) throw new Error('p43-database-path-invalid')
+    const physical = await stat(database, { bigint: true })
+    if (!physical.isFile() || physical.dev === 0n || physical.ino === 0n) throw new Error('p43-database-identity-unavailable')
+    const dataIdentity = 'sha256:' + digest(`p43-notes-sqlite-v1\0${physical.dev}\0${physical.ino}`)
+    for (const item of expected) {
+      const source = item.id === 'bob/history' ? BOB : join(INPUT, item.file)
+      // Check the actual archive again immediately before the Host reads it.
+      if (digest(await readFile(source)) !== item.sha) throw new Error('p43-archive-changed')
+      const preview = await area.preview(pathToFileURL(source).href, local)
+      if (preview.manifest.id !== item.id || (await area.install(preview.preview, local)).status !== 'selected') throw new Error('p43-install-refused')
+    }
+    await area.allow('bob/history', [
+      { contribution: 'bob/history/tab', target: 'test/projects.readHistory', object: objectOf('test/project'), lasts: 'session' },
+      { contribution: 'bob/history/tab', target: 'acme/projects/create-task', object: objectOf('acme/projects/create-task'), lasts: 'session' },
+    ], local)
+    await area.allow('acme/projects', [{ contribution: 'acme/projects/main', target: 'app/issues.create', object: objectOf('app/project'), lasts: 'session' }], local)
+    if (borrowedFiles === undefined) throw new Error('p43-file-owner-unavailable')
+    dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'https://test.invalid/' })
+    Object.assign(globalThis, { window: dom.window, document: dom.window.document, Document: dom.window.Document,
+      Element: dom.window.Element, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, ShadowRoot: dom.window.ShadowRoot })
+    const assetOwner = testAssetOwner({ files: borrowedFiles, maxBytes: 40 * 1048576, maxReads: 2, writerFrameBytes: 2 * 1048576 })
+    let retired = false
+    connection = await area.connect(local, frame => {
+      const value: unknown = JSON.parse(frame)
+      if (action?.id !== undefined && typeof value === 'object' && value !== null && 'id' in value && value.id === action.id && 'kind' in value && (value.kind === 'answer' || value.kind === 'refused')) {
+        const current = action; action = undefined; current.finish({ frame: value, activity: current.activity, effectId: current.effectId, duplicateEffect: current.duplicateEffect })
+      }
+      receive(frame)
+    }, {
+      openInstance: { place: 'acme/projects/tabs', contribution: 'bob/history/tab', target: historyDescriptor.id,
+        input: { projectId: 'P7' }, signal: authority.signal, current: () => !authority.signal.aborted, onRevoked: () => {} },
+      assets: { ...assetOwner.forAttachment(() => () => {}), sendFrame: frame => { receive(frame); return Promise.resolve() } },
+    })
+    const ownedConnection = connection
+    client = createPluginClient({ transport: { open: on => {
+      receive = on.message
+      return { send: frame => {
+        const value: unknown = JSON.parse(frame)
+        if (action !== undefined && typeof value === 'object' && value !== null && 'command' in value && value.command === 'callFrom' &&
+            'id' in value && typeof value.id === 'number' && 'args' in value && typeof value.args === 'object' && value.args !== null &&
+            'target' in value.args && value.args.target === 'acme/projects/create-task' && 'input' in value.args &&
+            typeof value.args.input === 'object' && value.args.input !== null && 'projectId' in value.args.input && value.args.input.projectId === 'P7' &&
+            'title' in value.args.input && value.args.input.title === 'Review history' && 'from' in value.args &&
+            typeof value.args.from === 'object' && value.args.from !== null && 'reference' in value.args.from &&
+            value.args.from.reference === sourceReference) {
+          if (action.id !== undefined) { failChannel(); return }
+          action.id = value.id
+        }
+        ownedConnection.receive(frame)
+      }, close: () => { retired = true; void ownedConnection.close().catch(error => { retainedFailure = error }) } }
+    } }, assets: { budgetBytes: 16 * 1048576, maxTransfers: 1, crypto: globalThis.crypto.subtle } })
+    const ownedClient = client
+    ownedClient.setOpen([objectOf('app/project'), objectOf('test/project')])
+    const place = ownedClient.place('acme/projects/tabs')
+    const items = await waitFor(() => place.read(), callback => place.watch(callback), values => values.some(value => value.contribution === 'bob/history/tab'))
+    const item = items.find(value => value.contribution === 'bob/history/tab')!
+    sourceReference = item.from.reference
+    const element = dom.window.document.createElement('div'); dom.window.document.body.append(element)
+    root = createRoot(element)
+    const theme = { read: () => ({ dark: false, direction: 'ltr' as const, language: 'en', reducedMotion: false }), watch: () => () => {} }
+    const nested = ({ point, input: value }: { point: PlacePoint<unknown>; input: Json }) => {
+      const link: unknown = point.link(undefined)
+      if (typeof link !== 'object' || link === null || !('target' in link) || link.target !== 'bob/history/entry-panels') throw new Error('p43-foreign-point')
+      return createElement(Place, { point: Object.freeze({ link: () => Object.freeze({ target: 'bob/history/entry-panels' }), add: point.add }), input: value })
+    }
+    const page = { styles: createStyleOwner(), reportError: (error: unknown) => { retainedFailure = error }, fixture: {
+      allows: (candidate: typeof item, index: number) => candidate.from.reference === item.from.reference && index === 0,
+      reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+      load: async (bytes: Uint8Array) => {
+        const module = await import('data:text/javascript;base64,' + Buffer.from(bytes).toString('base64'))
+        if (typeof module.mount !== 'function') throw new Error('p43-view-invalid')
+        return async (target: HTMLElement, ctx: unknown, host: { failed(error: unknown): void }) => {
+          context = ctx
+          return module.mount(target, ctx, host)
+        }
+      },
+    } }
+    root.render(createElement(PluginHost, { client: ownedClient, theme, components: {}, page,
+      special: (kind: string) => kind === 'place' ? nested : undefined,
+      failure: ({ reason }) => { retainedFailure = reason; return null },
+    }, createElement(Place, { point: projectTabs, input: { projectId: 'P7' } })))
+    // Wait for the real installed view and its native Action, not a fabricated call.
+    const until = Date.now() + 10000
+    while (element.querySelector('button') === null || context === undefined) {
+      if (retainedFailure !== undefined || Date.now() >= until) throw new Error('p43-view-not-ready')
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    if (retired) throw new Error('p43-connection-retired')
+    initialized = true
+    return { kind: 'ready', protocol: 1, pid: process.pid, archiveSha256: expected[1].sha,
+      app: 'notes', nonce, dataRoot: rootPath, dataIdentity, actor: 'local', contribution: 'bob/history/tab' }
+
+  } catch (error) {
+    retainedFailure = error
+    if (app !== undefined) { try { await closeOwned() } catch (cleanup) { retainedFailure = new AggregateError([error, cleanup], 'p43-start-cleanup-failed', { cause: error }) } }
+    else if (!hostEntering && store !== undefined) { try { await store.close(); store = undefined; clearInterval(retention) } catch (cleanup) { retainedFailure = new AggregateError([error, cleanup], 'p43-start-cleanup-failed', { cause: error }) } }
+    else if (!hostEntering) clearInterval(retention)
+    throw error
+  }
+}
+
+async function closeOwned() {
+  if (closed) throw new Error('p43-owner-already-closed')
+  root?.unmount(); root = undefined
+  client?.close(); client = undefined
+  if (connection !== undefined) { await connection.close(); connection = undefined }
+  dom?.window.close(); dom = undefined
+  if (app === undefined) throw new Error('p43-host-owner-unavailable')
+  const report = await app.close()
+  if (typeof report !== 'object' || report === null || !('complete' in report) || !('settled' in report) ||
+      report.complete !== true || report.settled !== true) throw new Error('p43-cleanup-unsettled')
+  authority.abort()
+  if (store !== undefined) { await store.close(); store = undefined }
+  closed = true
+  clearInterval(retention)
+  return { complete: true, settled: true }
+}
+
+async function execute(command: string): Promise<unknown> {
+  if (command === 'start') return start()
+  if (!initialized || app === undefined || closed) throw new Error('p43-not-ready')
+  if (command === 'snapshot') {
+    const tasks = (await app.notes.list()).filter(item => item.project === 'P7').map(({ id, project, title }) => ({ id, project, title }))
+    if (tasks.length > 200) throw new Error('p43-snapshot-limit')
+    return { tasks }
+  }
+  if (command === 'deny' || command === 'restore') {
+    allowed = command === 'restore'
+    return { target: 'app/issues.create', allowed }
+  }
+  if (command === 'readHistory') {
+    if (typeof context !== 'object' || context === null || !('projects' in context) || typeof context.projects !== 'object' ||
+        context.projects === null || !('readHistory' in context.projects) || typeof context.projects.readHistory !== 'function') throw new Error('p43-history-context-unavailable')
+    return context.projects.readHistory({ projectId: 'P7' })
+  }
+  if (command === 'action') {
+    if (action !== undefined || dom === undefined) throw new Error('p43-action-unavailable')
+    const buttons = [...dom.window.document.querySelectorAll('button')].filter(button => button.textContent?.trim() === 'Create a task')
+    if (buttons.length !== 1) throw new Error('p43-action-unavailable')
+    const outcome = await new Promise<unknown>(resolve => { action = { finish: resolve }; buttons[0]!.click() })
+    if (typeof outcome !== 'object' || outcome === null || !('frame' in outcome) || typeof outcome.frame !== 'object' || outcome.frame === null || !('kind' in outcome.frame)) throw new Error('p43-action-response-invalid')
+    const frame = outcome.frame
+    if (frame.kind === 'refused' && 'code' in frame && typeof frame.code === 'string') throw new HostError(frame.code)
+    if (frame.kind !== 'answer' || !('value' in frame) || typeof frame.value !== 'object' || frame.value === null || !('id' in frame.value) || typeof frame.value.id !== 'string' ||
+        !('activity' in outcome) || typeof outcome.activity !== 'string' || outcome.activity.length === 0 || outcome.activity.length > 200 ||
+        !('effectId' in outcome) || outcome.effectId !== frame.value.id || ('duplicateEffect' in outcome && outcome.duplicateEffect === true)) throw new Error('p43-action-response-invalid')
+    return { actor: 'local', contribution: 'bob/history/tab', target: 'acme/projects/create-task', effect: 'app/issues.create', activity: outcome.activity, outcome: 'success', taskId: frame.value.id }
+  }
+  if (command === 'disable') {
+    const before = (await app.area.list()).find(item => item.plugin === 'bob/history')
+    if (before === undefined || !before.enabled) throw new Error('p43-bob-not-enabled')
+    const beforeTasks = await app.notes.list()
+    const oldContext = context
+    await app.area.disable(before.plugin, before.revision, local)
+    const after = (await app.area.list()).find(item => item.plugin === 'bob/history')
+    if (after === undefined || after.enabled || after.status !== 'disabled' || after.revision <= before.revision) throw new Error('p43-disable-unconfirmed')
+    if (client === undefined) throw new Error('p43-client-unavailable')
+    const place = client.place('acme/projects/tabs')
+    await waitFor(() => place.read(), callback => place.watch(callback), values => !values.some(value => value.contribution === 'bob/history/tab'))
+    if (typeof oldContext !== 'object' || oldContext === null || !('projects' in oldContext) || typeof oldContext.projects !== 'object' ||
+        oldContext.projects === null || !('readHistory' in oldContext.projects) || typeof oldContext.projects.readHistory !== 'function') throw new Error('p43-history-context-unavailable')
+    let refusal: unknown
+    try { await oldContext.projects.readHistory({ projectId: 'P7' }) } catch (error) { refusal = error }
+    if (typeof refusal !== 'object' || refusal === null || !('code' in refusal) || refusal.code !== 'unavailable') throw new Error('p43-stale-view-not-refused')
+    assert.deepEqual(await app.notes.list(), beforeTasks)
+    return { plugin: 'bob/history', revision: after.revision, enabled: false, oldView: 'unavailable' }
+  }
+  if (command === 'close') return closeOwned()
+  throw new Error('p43-command-unknown')
+}
+
+// Bounded strict JSONL. A second frame while work is active is rejected, never queued.
+let buffered = Buffer.alloc(0), busy = false, lastId = 0, count = 0, ending = false
+const reply = (value: unknown) => {
+  const text = JSON.stringify(value)
+  if (Buffer.byteLength(text) > MAX) throw new Error('p43-reply-limit')
+  process.stdout.write(text + '\n')
+}
+const failChannel = () => {
+  if (ending) return
+  ending = true; failed = true; process.stdin.pause()
+  process.stderr.write('p43-channel-refused\n')
+  // If work is active, its actual owner remains live; no forced disposal or timeout.
+  if (!busy && initialized) void closeOwned().catch(error => { retainedFailure = error })
+}
+process.stdout.on('error', failChannel)
+process.stdin.on('data', (chunk: Buffer) => {
+  if (ending) return
+  if (busy || buffered.length + chunk.length > MAX) { failChannel(); return }
+  buffered = Buffer.concat([buffered, chunk])
+  const newline = buffered.indexOf(10)
+  if (newline < 0) return
+  if (newline !== buffered.length - 1) { failChannel(); return }
+  let request: unknown
+  try { request = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buffered.subarray(0, newline))) } catch { failChannel(); return }
+  buffered = Buffer.alloc(0)
+  if (typeof request !== 'object' || request === null || Array.isArray(request) || Object.keys(request).sort().join(',') !== 'command,id' ||
+      !('id' in request) || !Number.isSafeInteger(request.id) || typeof request.id !== 'number' || request.id <= lastId ||
+      !('command' in request) || typeof request.command !== 'string' || !['start', 'snapshot', 'action', 'readHistory', 'deny', 'restore', 'disable', 'close'].includes(request.command)) { failChannel(); return }
+  if (++count > 128) { failChannel(); return }
+  const id = request.id, command = request.command
+  lastId = id; busy = true
+  void execute(command).then(result => {
+    if (command === 'start') { reply({ id, ok: true, result: { started: true } }); reply(result) }
+    else reply({ id, ok: true, result })
+    if (command === 'close') { ending = true; process.stdin.destroy() }
+  }, error => {
+    const code = error instanceof HostError ? error.code : error instanceof Error && /^p43-[a-z-]+$/u.test(error.message) ? error.message : 'p43-operation-failed'
+    reply({ id, ok: false, code })
+    if (command === 'start') { failed = true; ending = true; process.stdin.pause() }
+  }).catch(error => { retainedFailure = error; failChannel() }).finally(() => {
+    busy = false
+    if (ending && initialized && !closed) void closeOwned().catch(error => { retainedFailure = error; failed = true })
+  })
+})
+process.stdin.on('end', () => {
+  if (buffered.length !== 0 || busy) { failChannel(); return }
+  if (!ending && initialized && !closed) { ending = true; void closeOwned().catch(error => { retainedFailure = error; failed = true }) }
+})
+process.on('exit', () => { if (retainedFailure !== undefined || failed || (initialized && !closed)) process.exitCode = 1 })

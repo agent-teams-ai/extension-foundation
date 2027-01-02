@@ -1,0 +1,148 @@
+// Synthetic TEST only. Staged as join.test.ts into an isolated Workspace TEST app.
+// Uses its real PostgreSQL owner and Host; never applies this fault to a real project.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile, rm } from 'node:fs/promises'
+import { isAbsolute, join } from 'node:path'
+import test from 'node:test'
+import { openWorkspaceStorage } from './workspace/plugin-storage.ts'
+import { openWorkspaceApplication } from './workspace/application.ts'
+import { workspacePolicy } from './workspace/application-policy.ts'
+import { contracts } from './contracts.ts'
+
+const input = process.env.EF_C33_INPUT, socket = process.env.EF_WORKSPACE_TEST_SOCKET
+const data = process.env.EF_WORKSPACE_TEST_DATA_DIR, key = process.env.EF_WORKSPACE_TEST_KEY_FILE
+const marker = process.env.EF_WORKSPACE_JOIN_MARKER, hostArchive = process.env.EF_PG_HOST_ARCHIVE
+if (![input, socket, data, key, marker, hostArchive].every(value => typeof value === 'string' && isAbsolute(value))) {
+  throw new Error('pg-unknown-publication-verified-test-paths-required')
+}
+const admin = { kind: 'person', id: 'local' }
+const sha = async path => createHash('sha256').update(await readFile(path)).digest('hex')
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined
+const tick = () => new Promise(resolve => setTimeout(resolve, 30))
+
+async function startGate() {
+  // Existing Workspace runner opens the child only after its recovery handle is durable.
+  const start = await new Promise((resolve, reject) => {
+    process.stdin.once('data', value => resolve(String(value)))
+    process.stdin.once('end', () => reject(new Error('workspace-test-start-not-granted')))
+    process.stdin.once('error', reject)
+  })
+  if (start !== 'S') throw new Error('workspace-test-start-not-granted')
+}
+
+test('PostgreSQL committed update with a lost reply reconciles its original typed status', { timeout: 90000 }, async () => {
+  await startGate()
+  const firstArchive = join(input, 'A.tgz'), nextArchive = join(input, 'B.tgz')
+  assert.equal(await sha(firstArchive), 'd2528b4e9d5cac81884a1297f5bcccd43f1b8a6cbf67f9a85bb4475728224957')
+  assert.equal(await sha(nextArchive), 'c377dd49d6a0a5950b6c7f9f01649c7c80800a553e2988e9cbf58e1fb19bf25e')
+  assert.equal(await sha(hostArchive), 'd44a0815664d570cf12f46d0426e7005e68c269fc94655f79a9ded63ca1abaa0')
+  let ports, app, area, operation = '', savedRequest, commits = 0, lost = 0, outage = false
+  let startupUnresolved = false, complete = false, failure, clusterIdentity
+  const openOwner = async (initialize, inject) => {
+    try { ports = await openWorkspaceStorage({ host: socket, database: 'postgres', user: 'ef_owner' }, { dataDirectory: data, secretKeyFile: key, initialize }) }
+    catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
+    assert.ok(typeof ports.clusterIdentity === 'string' && /^[0-9]+:postgres$/.test(ports.clusterIdentity), 'verified PostgreSQL cluster identity required')
+    if (initialize) clusterIdentity = ports.clusterIdentity
+    else assert.equal(ports.clusterIdentity, clusterIdentity)
+    if (initialize) await ports.applicationData.seed({ members: [{ area: 'org-a', person: 'local', manager: true }], access: [{ area: 'org-a', person: 'local', project: 'P7' }] })
+    const raw = ports.storage
+    // After the actual PostgreSQL CAS commits, suppress exactly that one successful reply.
+    // The outage below is a TEST port-level fault, not a stopped PostgreSQL server.
+    const storage = inject ? { ...raw, read: async (kind, slot) => {
+      if (outage && kind === 'installation') throw new Error('test-status-authority-unavailable')
+      return raw.read(kind, slot)
+    }, installationSlots: { ...raw.installationSlots,
+      observe: async (...args) => {
+        if (outage) throw new Error('test-slot-authority-unavailable')
+        return raw.installationSlots.observe(...args)
+      },
+      compare: async change => {
+        const value = record(change.value), pending = record(value?.pending), binding = record(pending?.binding)
+        if (operation && binding?.operation === operation) savedRequest ??= structuredClone(pending?.request)
+        const receipts = Array.isArray(value?.receipts) ? value.receipts : []
+        const ours = receipts.some(item => { const receipt = record(item); return record(receipt?.binding)?.operation === operation && receipt?.status === 'committed' })
+        const result = await raw.installationSlots.compare(change)
+        if (operation && ours && result.saved) {
+          commits++
+          if (lost === 0) { lost++; outage = true; throw new Error('test-lost-postgres-cas-reply') }
+        }
+        return result
+      },
+    } } : raw
+    const policy = workspacePolicy(ports.applicationData, contracts, new Map())
+    try { app = await openWorkspaceApplication({ ...ports, storage }, policy) }
+    catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
+    return app.host.area('org-a')
+  }
+  const settle = async value => {
+    let current = value
+    const deadline = Date.now() + 10000
+    while ((current.status === 'pending' || (current.status === 'selected' && current.adoption === 'pending')) && Date.now() < deadline) {
+      await tick(); current = await area.operation('acme/projects', operation, admin)
+    }
+    return current
+  }
+  try {
+    area = await openOwner(true, true)
+    const first = await area.preview('file:' + firstArchive, admin)
+    let installed = await area.install(first.preview, admin, 'fresh')
+    const firstDeadline = Date.now() + 10000
+    while (installed.status === 'pending' && Date.now() < firstDeadline) { await tick(); installed = await area.operation('acme/projects', first.operation, admin) }
+    assert.equal(installed.status, 'selected')
+    const task = await ports.applicationData.createTask('org-a', 'local', 'P7', 'Retained task', new AbortController().signal)
+    assert.ok(task)
+    const initialTasks = await ports.applicationData.listTasks('org-a', 'local', 'P7')
+    assert.deepEqual(initialTasks, [task])
+    const preview = await area.preview('file:' + nextArchive, admin)
+    operation = preview.operation
+    assert.equal(preview.update?.data.set, 'same')
+    const submitted = await area.update(preview.preview, admin)
+    assert.equal(submitted.operation, operation)
+    assert.equal(commits, 1); assert.equal(lost, 1); assert.equal(outage, true)
+    assert.ok(submitted.status === 'pending' || submitted.status === 'unavailable')
+    const uncertain = await area.operation('acme/projects', operation, admin)
+    assert.equal(uncertain.status, 'unavailable'); assert.equal(uncertain.reason, 'authority-unavailable')
+    outage = false
+    const selected = await settle(await area.operation('acme/projects', operation, admin))
+    assert.equal(selected.status, 'selected'); assert.equal(selected.adoption, 'matched'); assert.equal(selected.operation, operation)
+    assert.equal(commits, 1)
+    const saved = record(savedRequest), candidate = record(saved?.candidate)
+    assert.equal(saved?.attemptId, operation)
+    assert.ok(typeof candidate?.generationId === 'string' && candidate.generationId.length > 0)
+    assert.deepEqual(await ports.applicationData.listTasks('org-a', 'local', 'P7'), initialTasks)
+    const closed = await app.close()
+    process.stdout.write(JSON.stringify({ phase: 'first-close', closed }) + '\n')
+    assert.equal(closed.complete, true); assert.equal(closed.settled, true)
+    app = undefined; ports = undefined
+    area = await openOwner(false, false)
+    const recovered = await area.operation('acme/projects', operation, admin)
+    assert.equal(recovered.status, 'selected'); assert.equal(recovered.operation, operation)
+    assert.deepEqual(await ports.applicationData.listTasks('org-a', 'local', 'P7'), initialTasks)
+    assert.equal((await area.list()).find(row => row.plugin === 'acme/projects')?.version, '1.1.0')
+    assert.equal(commits, 1)
+    process.stdout.write(JSON.stringify({ phase: 'reconciled', operation, attempt: saved.attemptId,
+      generation: candidate.generationId, clusterIdentity, commits, lostReplies: lost, task: task.id }) + '\n')
+    complete = true
+  } catch (error) { failure = error }
+  finally {
+    outage = false
+    try {
+      if (app !== undefined) {
+        const closed = await app.close()
+        process.stdout.write(JSON.stringify({ phase: 'final-close', closed }) + '\n')
+        assert.equal(closed.complete, true); assert.equal(closed.settled, true)
+        app = undefined; ports = undefined
+      } else if (ports !== undefined && !startupUnresolved) {
+        await ports.close(); await ports.cleanupExecution(); ports = undefined
+      }
+      // Remove only the runner's marker after all owned work and both Host closes settled.
+      if (!startupUnresolved && ports === undefined && app === undefined) await rm(marker)
+    } catch (cleanup) {
+      if (failure !== undefined) throw new AggregateError([failure, cleanup], 'pg-test-and-cleanup-failed')
+      throw cleanup
+    }
+  }
+  if (failure !== undefined) throw failure
+  assert.equal(complete, true)
+})

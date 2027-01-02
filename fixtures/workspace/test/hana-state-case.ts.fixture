@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { JSDOM } from 'jsdom'
+import { createPluginClient } from '@extension-foundation/host/client'
+import type { Area, Rights, Subject } from '@extension-foundation/host'
+import type { Ctx, Json } from '@extension-foundation/core'
+import { pages, saveDraft } from '@hana/desk-contract'
+import { draft } from './hana-contract.ts'
+import type { WorkspaceContracts } from './workspace/application-policy.ts'
+import type { WorkspaceData } from './workspace/application-data.ts'
+import type { WorkspaceStorage } from './workspace/plugin-storage.ts'
+
+export const withHana = (contracts: WorkspaceContracts): WorkspaceContracts => ({ ...contracts,
+  permittedActions: [...contracts.permittedActions, saveDraft.op], writeActions: [...contracts.writeActions, saveDraft.op] })
+/** Explicit TEST policy for this owner's object-scoped state, not a wildcard. */
+export const hanaRights = (base: Rights, data: WorkspaceData, contracts: WorkspaceContracts): Rights => ({ ...base,
+  may: async (subject, area, questions) => {
+    const answers = await base.may(subject, area, questions)
+    return Promise.all(questions.map(async (question, index) => {
+      if (question.action !== 'hana/desk/draft') return answers[index] === true
+      if (subject.kind !== 'person' || question.object === undefined ||
+        (question.effect !== 'read' && question.effect !== 'change')) return false
+      const project = contracts.projectObject(question.object)
+      if (project === undefined || await data.projectAccess(area, subject.id, project) === undefined) return false
+      return question.effect === 'read' || await data.canWrite(area, subject.id, project)
+    }))
+  },
+})
+const local = { kind: 'person', id: 'local' } as const
+const guest = { kind: 'person', id: 'guest' } as const
+const record = (value: Json | undefined): value is { readonly [key: string]: Json } =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+const selection = (value: Json | undefined, area: string) => {
+  if (!record(value) || !record(value['key']) || value['key']['area'] !== area || value['key']['plugin'] !== 'hana/desk' ||
+    typeof value['installationId'] !== 'string' || typeof value['data'] !== 'string' || typeof value['digest'] !== 'string') {
+    throw new Error('workspace-test-hana-record-invalid')
+  }
+  return { installationId: value['installationId'], data: value['data'], digest: value['digest'] }
+}
+const wait = async <T>(read: () => T | undefined, watch: (listener: () => void) => () => void, accept: (value: T) => boolean,
+  phase: string, detail: () => string = () => ''): Promise<T> => {
+  const current = read(); if (current !== undefined && accept(current)) return current
+  return new Promise<T>((resolve, reject) => {
+    let stop = () => {}, done = false
+    const timer = setTimeout(() => {
+      done = true; try { stop() } catch { /* preserve the timeout */ }
+      let context = 'unavailable'; try { context = detail() } catch { /* preserve the timeout */ }
+      reject(new Error(`workspace-test-hana-timeout:${phase}:${context}`))
+    }, 5000)
+    try { stop = watch(() => { const value = read(); if (!done && value !== undefined && accept(value)) { done = true; clearTimeout(timer); stop(); resolve(value) } }) }
+    catch (error) { clearTimeout(timer); throw error }
+    if (done) stop()
+  })
+}
+
+/** TEST only. Uses the real owner descriptors; no fixture writes a state or archive row. */
+export async function exerciseHana(input: { readonly a: Area; readonly b: Area; readonly data: WorkspaceData; readonly ports: WorkspaceStorage }): Promise<void> {
+  const archive = process.env['EF_HANA_ARCHIVE']
+  if (!archive || createHash('sha256').update(await readFile(archive)).digest('hex') !== 'e5b37fe584a47c4d5db9ce392e336c93cc26bcd13ea1846d291a393abcb40c35') throw new Error('workspace-test-hana-archive-mismatch')
+  const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { url: 'https://test.invalid/' })
+  const views: Array<() => Promise<void>> = []
+  let failure: unknown, failed = false
+  try {
+    const pageTarget = pages.link({ projectId: 'P7' }).target
+    const previews = await Promise.all([input.a.preview('file:' + archive, local), input.b.preview('file:' + archive, local)])
+    assert.equal(previews[0].digest, previews[1].digest)
+    const candidates = previews[0].manifest.contributes.filter(row => row.action === 'add' && row.target === pageTarget &&
+      row.fields['path'] === 'desk' && (row.views?.length ?? 0) > 0)
+    assert.equal(candidates.length, 1)
+    const contribution = candidates[0]!.id
+    for (const [area, preview] of [[input.a, previews[0]], [input.b, previews[1]]] as const) {
+      assert.equal((await area.install(preview.preview, local)).status, 'selected')
+      await area.allow('hana/desk', [{ contribution, target: saveDraft.op, object: 'every', lasts: 'always', everyone: true }], local)
+    }
+    const aBefore = selection((await input.ports.storage.read('installation', 'org-a/hana%2Fdesk/'))?.value, 'org-a')
+    const bBefore = selection((await input.ports.storage.read('installation', 'org-b/hana%2Fdesk/'))?.value, 'org-b')
+    assert.notEqual(aBefore.installationId, bBefore.installationId)
+    assert.notEqual(aBefore.data, bBefore.data)
+    const connect = async (area: Area, areaId: string, subject: Subject, project: string) => {
+      if (subject.kind !== 'person') throw new Error('workspace-test-hana-subject-invalid')
+      const token = await input.data.projectAccess(areaId, subject.id, project)
+      if (token === undefined) throw new Error('workspace-test-hana-admission-refused')
+      const controller = new AbortController()
+      let deliver = (_: string) => {}
+      let stateWatch: number | undefined, deliveredState = false, refusedState = false
+      const connection = await area.connect(subject, text => {
+        const frame: unknown = JSON.parse(text)
+        if (typeof frame === 'object' && frame !== null && 'kind' in frame && frame.kind === 'value' &&
+          'id' in frame && frame.id === stateWatch) deliveredState = true
+        if (typeof frame === 'object' && frame !== null && 'kind' in frame && frame.kind === 'refused' &&
+          'id' in frame && frame.id === stateWatch) refusedState = true
+        deliver(text)
+      }, {
+        openInstance: { place: pageTarget, contribution, target: saveDraft.op, input: { projectId: project },
+          current: () => input.data.current(areaId, subject.id, project, token), signal: controller.signal, onRevoked: () => {} },
+      })
+      let client: ReturnType<typeof createPluginClient> | undefined
+      let view: ReturnType<ReturnType<typeof createPluginClient>['view']> | undefined
+      let stop: (() => void) | undefined, closing: Promise<void> | undefined
+      const close = (): Promise<void> => closing ??= (async () => {
+        const errors: unknown[] = []
+        try { stop?.() } catch (error) { errors.push(error) }
+        try { view?.close() } catch (error) { errors.push(error) }
+        try { client?.close() } catch (error) { errors.push(error) }
+        try { await connection.close() } catch (error) { errors.push(error) }
+        if (errors.length > 0) throw new AggregateError(errors, 'workspace-test-hana-connection-cleanup')
+      })()
+      views.push(close)
+      client = createPluginClient({ transport: { open: on => {
+        deliver = on.message
+        return { send: text => {
+          const frame: unknown = JSON.parse(text)
+          if (typeof frame === 'object' && frame !== null && 'kind' in frame && frame.kind === 'watch' &&
+            'id' in frame && typeof frame.id === 'number' && 'topic' in frame && typeof frame.topic === 'object' &&
+            frame.topic !== null && 'part' in frame.topic && frame.topic.part === 'state') stateWatch = frame.id
+          connection.receive(text)
+        }, close: () => { void connection.close() } }
+      } } })
+      client.setOpen([{ type: 'app/project', id: [project] }])
+      const live = client.place(pageTarget)
+      const items = await wait(live.read, live.watch, values => values.some(value => value.contribution === contribution),
+        `place-${areaId}`, () => `status=${client?.status.read() ?? 'unknown'};count=${live.read()?.length ?? 0}`)
+      const item = items.find(value => value.contribution === contribution)!
+      const document = dom.window.document
+      const ui = { root: document, styles: document.head, overlay: document.body,
+        place: (): never => { throw new Error('workspace-test-unused-place') },
+        theme: { read: () => ({ dark: false, direction: 'ltr' as const, language: 'en', reducedMotion: false }), watch: () => () => {} } }
+      view = client.view(item, { projectId: project }, ui)
+      // The Host facade is generic at this boundary; the installed opening
+      // validated this place's input before exposing the author's typed context.
+      const context = view.ctx as unknown as Ctx<{ place: typeof pages }>
+      const state = context.state(draft, { projectId: project })
+      stop = state.watch(() => {})
+      const detail = () => `watch=${stateWatch !== undefined};value=${deliveredState};refused=${refusedState}`
+      await wait(() => state.snapshot(), state.watch, snapshot => deliveredState && snapshot.drafts !== undefined, `initial-${areaId}`, detail)
+      return { state, close, detail }
+    }
+    const a = await connect(input.a, 'org-a', local, 'P7')
+    const b = await connect(input.b, 'org-b', guest, 'P8')
+    assert.equal(await input.a.callTyped(saveDraft, { projectId: 'P7', text: 'area-a-draft' }, local), null)
+    assert.equal(await input.b.callTyped(saveDraft, { projectId: 'P8', text: 'area-b-draft' }, guest), null)
+    await wait(() => a.state.snapshot(), a.state.watch, snapshot => snapshot.value.text === 'area-a-draft', 'saved-a', a.detail)
+    await wait(() => b.state.snapshot(), b.state.watch, snapshot => snapshot.value.text === 'area-b-draft', 'saved-b', b.detail)
+    await assert.rejects(input.b.callTyped(saveDraft, { projectId: 'P7', text: 'cross-area' }, guest))
+    const denied = await input.data.projectAccess('org-a', guest.id, 'P7')
+    assert.equal(denied, undefined)
+    let delivered = 0
+    const deniedController = new AbortController()
+    await assert.rejects(input.a.connect(guest, () => { delivered++ }, {
+      openInstance: { place: pageTarget, contribution, target: saveDraft.op, input: { projectId: 'P7' },
+        current: () => denied !== undefined && input.data.current('org-a', guest.id, 'P7', denied),
+        signal: deniedController.signal, onRevoked: () => {} },
+    }))
+    assert.equal(delivered, 0)
+    await a.close(); views.splice(views.indexOf(a.close), 1)
+    const review = await input.a.previewRemoval('hana/desk', local)
+    assert.ok(review.choices.includes('keep'))
+    assert.equal((await input.a.remove(review.preview, local, 'keep')).status, 'removed')
+    const retained = selection((await input.ports.storage.read('archive', 'org-a/hana%2Fdesk/'))?.value, 'org-a')
+    assert.deepEqual(retained, aBefore)
+    assert.equal(await input.ports.storage.read('archive', 'org-b/hana%2Fdesk/'), undefined)
+    assert.deepEqual(selection((await input.ports.storage.read('installation', 'org-b/hana%2Fdesk/'))?.value, 'org-b'), bBefore)
+    assert.deepEqual(b.state.snapshot().value, { text: 'area-b-draft' })
+    const reuse = await input.a.preview('file:' + archive, local)
+    assert.ok(reuse.choices.includes('reuse'))
+    assert.equal((await input.a.install(reuse.preview, local, 'reuse')).status, 'selected')
+    await input.a.allow('hana/desk', [{ contribution, target: saveDraft.op, object: 'every', lasts: 'always', everyone: true }], local)
+    const restored = await connect(input.a, 'org-a', local, 'P7')
+    await wait(() => restored.state.snapshot(), restored.state.watch, snapshot => snapshot.value.text === 'area-a-draft', 'reuse-a', restored.detail)
+    assert.deepEqual(b.state.snapshot().value, { text: 'area-b-draft' })
+  } catch (error) { failed = true; failure = error }
+  finally {
+    const errors: unknown[] = []
+    for (const close of views.reverse()) { try { await close() } catch (error) { errors.push(error) } }
+    try { dom.window.close() } catch (error) { errors.push(error) }
+    if (errors.length > 0) throw new AggregateError(failed ? [failure, ...errors] : errors, 'workspace-test-hana-cleanup')
+  }
+  if (failed) throw failure
+}

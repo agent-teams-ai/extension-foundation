@@ -1,0 +1,91 @@
+--- paired-child.ts
++++ paired-child.ts
+@@ -40,6 +40,8 @@
+ const root = required('P43_CHILD_ROOT')
+ const nonce = required('P43_CHILD_NONCE')
+ const bobArchive = required('P43_BOB_ARCHIVE')
++const reopen = process.env['P43_WORKSPACE_REOPEN'] === '1'
++const carolArchive = required('P43_RESTART_CAROL')
+ const ownerPid = Number(process.env['P43_WORKSPACE_OWNER_PID'])
+ if (process.env['P43_TEST_ONLY'] !== '1' || process.env['P43_APP'] !== 'workspace' ||
+   !/^[0-9a-f]{48}$/.test(nonce) || !bobArchive || ownerPid !== process.ppid) throw new Error('paired-test-input-invalid')
+@@ -86,6 +88,7 @@
+   const hash = async (path: string) => createHash('sha256').update(await readFile(path)).digest('hex')
+   assert.equal(await hash(acme), '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453')
+   assert.equal(await hash(bob), 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750')
++  assert.equal(await hash(carolArchive), 'db59d5264296b68e9a7d1a0daf483571c6d656459991f2de1972edf2adddbe19')
+   const rootData = await mkdtemp(join(tmpdir(), 'ef-workspace-gm-')); data = rootData
+   const record = await open(marker, 'a')
+   try { await record.writeFile(JSON.stringify({ gmData: rootData }) + '\n'); await record.sync() } finally { await record.close() }
+@@ -108,7 +111,7 @@
+   const projects = result.roots.projects
+   let ports = await acquire(() => openWorkspaceStorage({ host: socket, database: 'postgres', user: 'ef_owner' }, { dataDirectory: database, secretKeyFile: key, initialize: true })); storage = ports
+     let db = ports.applicationData
+-    await db.seed({ members: [
++    if (!reopen) await db.seed({ members: [
+       { area: 'org-a', person: 'local', manager: true }, { area: 'org-b', person: 'local', manager: true },
+       { area: 'org-b', person: 'guest', manager: false },
+     ], access: [
+@@ -141,9 +144,18 @@
+     try { app = await openWorkspaceApplication(ports, { capabilities, rights: policy.rights }) }
+     catch (error) { if (error instanceof AggregateError) startupUnresolved = true; throw error }
+     const areaA = await app.host.area('org-a'), areaB = await app.host.area('org-b')
+-    for (const area of [areaA, areaB]) {
+-      for (const archive of [acme, bob]) {
++    let replacement: string | undefined
++    if (!reopen) for (const area of [areaA, areaB]) {
++      for (const archive of [acme, bob, carolArchive]) {
+         const preview = await area.preview('file:' + archive, admin)
++        if (archive === carolArchive) {
++          assert.equal(preview.manifest.id, 'carol/rules')
++          assert.equal(preview.digest, 'sha256:fc5a998122ef413c4f2e490598c1da5573a83d734a75066ffafd9fe77f672916')
++          const candidates = preview.manifest.contributes.filter(item => item.action === 'replace' && item.target === createTask.op)
++          assert.equal(candidates.length, 1)
++          if (replacement !== undefined) assert.equal(replacement, candidates[0]!.id)
++          replacement = candidates[0]!.id
++        }
+         assert.equal((await area.install(preview.preview, admin)).status, 'selected')
+       }
+       await area.allow('bob/history', [
+@@ -244,10 +256,16 @@
+     if (manager === undefined) throw new Error('paired-manager-unavailable')
+     const button = [...a.element.querySelectorAll('button')].find(value => value.textContent?.includes('Create a task'))
+     if (button === undefined) throw new Error('paired-bob-action-unavailable')
++    if (reopen) {
++      for (const area of [areaA, areaB]) {
++        const installed = await area.list()
++        for (const id of ['acme/projects', 'bob/history', 'carol/rules']) assert.ok(installed.some(item => item.plugin === id && item.status === 'running'))
++      }
++    }
+     const dataIdentity = createHash('sha256').update('workspace-pg-test\0').update(ports.clusterIdentity).digest('hex')
+     send({ id: 2, ok: true, result: { started: true } })
+     send({ kind: 'ready', protocol: 1, app: 'workspace', pid: process.pid, ownerPid, nonce,
+-      archiveSha256: await hash(bob), actor: admin.id, contribution: 'bob/history/tab', dataRoot, dataIdentity, initialProject })
++      archiveSha256: await hash(bob), reopened: reopen, actor: admin.id, contribution: 'bob/history/tab', dataRoot, dataIdentity, initialProject })
+     inbox.done()
+     const ids = new Set<number>([2])
+     for (;;) {
+@@ -259,8 +277,22 @@
+       const id = raw.id; ids.add(id)
+       const reply = (result: unknown) => send({ id, ok: true, result })
+       if (raw.command === 'close') { closeId = id; break }
+-      if (raw.command === 'snapshot') {
++      if (raw.command === 'choice-use') {
++        if (reopen || replacement === undefined) throw new Error('workspace-restart-choice-not-allowed')
++        const review = await areaA.inspectChoice(createTask.op, replacement, admin)
++        if (!review.choices.includes('use')) throw new Error('workspace-restart-choice-refused')
++        await areaA.chooseReviewed(review.preview, 'use', admin)
++        const actual = await areaA.inspectChoice(createTask.op, undefined, admin)
++        if (actual.selected !== replacement) throw new Error('workspace-restart-choice-mismatch')
++        reply({ selected: actual.selected })
++      } else if (raw.command === 'choice-snapshot') {
++        const own = await areaA.inspectChoice(createTask.op, undefined, admin)
++        const otherChoice = await areaB.inspectChoice(createTask.op, undefined, admin)
+         const rows = await db.listTasks('org-a', admin.id, 'P7')
++        const otherRows = await db.listTasks('org-b', admin.id, 'P8')
++        reply({ selected: own.selected ?? null, otherSelected: otherChoice.selected ?? null, tasks: rows, otherTasks: otherRows, dataIdentity })
++      } else if (raw.command === 'snapshot') {
++        const rows = await db.listTasks('org-a', admin.id, 'P7')
+         reply({ tasks: rows.map(row => ({ ...row, project: 'P7' })) })
+       } else if (raw.command === 'readHistory') {
+         reply(await history(a.context(), 'P7'))
