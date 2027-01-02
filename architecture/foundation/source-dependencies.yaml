@@ -268,6 +268,23 @@ boundaries:
         - "@extension-foundation/host"
       runtimeReferences:
         - dynamic
+  - id: repository.fixture-notes.e2e.p42-verified-loader
+    dependencyMode: development
+    roots:
+      - fixtures/notes/e2e/p42-shared-runner/p42-verified-loader.mjs
+    entrypoints:
+      - fixtures/notes/e2e/p42-shared-runner/p42-verified-loader.mjs
+    allow:
+      boundaries: []
+      builtins:
+        - node:crypto
+        - node:fs
+        - node:fs/promises
+        - node:path
+        - node:url
+      packages: []
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
@@ -317,7 +334,6 @@ boundaries:
       - fixtures/notes/e2e/node-scope.types.ts
       - fixtures/notes/e2e/package-reader-fixtures.ts
       - fixtures/notes/e2e/package-readers.test.ts
-      - fixtures/notes/e2e/p42-shared-runner/p42-verified-loader.mjs
       - fixtures/notes/e2e/permissions.test.ts
       - fixtures/notes/e2e/process.ts
       - fixtures/notes/e2e/profile.test.ts
