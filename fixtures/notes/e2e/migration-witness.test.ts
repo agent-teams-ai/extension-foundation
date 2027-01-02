@@ -199,7 +199,8 @@ test("D4 a live update replaces the running generation, refuses the stale write 
       held.end("ok");
       const finished = await app.send(request("finish", { call: begun.call }));
       outstanding = undefined;
-      assert.ok(finished.ok || finished.error?.code === "timeout" || finished.error?.code === "unavailable", JSON.stringify(finished.error));
+      assert.equal(finished.ok, false, "the retired generation's state write is refused");
+      assert.equal(finished.error?.code, "failed");
       assert.deepEqual(result(await app.send(request("call", { operation: sender + "/status", input: {} }))), { ok: true });
       assert.equal((await neighbour()).title, "neighbour");
       const final = result<readonly { plugin: string; status: string }[]>(await app.send(request("state")));
@@ -214,7 +215,7 @@ test("D4 a live update replaces the running generation, refuses the stale write 
     }
     const finalSet = (await slot(data, sender)).data;
     const sentRow = (await stateRows(data, sender, "dave/sender/sent")).find(row => row.set === finalSet);
-    assert.equal(typeof sentRow?.value, "string");
+    assert.equal(sentRow?.value ?? "", "", "the retired generation cannot write after the switch");
   });
 });
 
