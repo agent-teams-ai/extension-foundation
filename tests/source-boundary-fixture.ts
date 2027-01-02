@@ -40,6 +40,14 @@ function paths(value: unknown, label: string): readonly string[] {
   return value.map((path: unknown) => relativePath(path, label));
 }
 
+/** Workspace overrides that pin a dependency to a repository archive must travel with the fixture. */
+function archiveOverrides(value: unknown): readonly string[] {
+  if (value === undefined) return [];
+  return Object.values(object(value, "pnpm workspace overrides"))
+    .filter((specifier): specifier is string => typeof specifier === "string" && specifier.startsWith("file:"))
+    .map(specifier => relativePath(specifier.slice("file:".length), "declared archive override"));
+}
+
 async function copySelected(
   repositoryRoot: string,
   destinationRoot: string,
@@ -125,6 +133,7 @@ export async function createSourceBoundaryFixture(repositoryRoot: string): Promi
     workspacePath,
     ".npmrc",
     "pnpm-lock.yaml",
+    ...archiveOverrides(pnpmWorkspace.overrides),
     ...paths(policy.governedRoots, "governed roots"),
     ...paths(policy.packageRoots, "package roots").map(path => `${path}/package.json`),
   ];
