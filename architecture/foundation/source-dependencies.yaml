@@ -100,6 +100,8 @@ boundaries:
         - repository.fixture-workspace-verified-loader
       builtins:
         - node:assert/strict
+        - node:child_process
+        - node:util
         - node:crypto
         - node:fs/promises
         - node:url
