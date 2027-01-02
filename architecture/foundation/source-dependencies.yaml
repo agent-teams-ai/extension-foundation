@@ -285,6 +285,26 @@ boundaries:
       packages: []
       runtimeReferences:
         - dynamic
+  # Shared paired TEST bridge: both applications load it from pinned bytes;
+  # it boots the verified loader and owns the child-opening and session gate.
+  - id: repository.fixture-notes.e2e.paired-app-bridge
+    dependencyMode: development
+    roots:
+      - fixtures/notes/e2e/p42-shared-runner/paired-app-bridge.mjs
+    entrypoints:
+      - fixtures/notes/e2e/p42-shared-runner/paired-app-bridge.mjs
+    allow:
+      boundaries: []
+      builtins:
+        - node:crypto
+        - node:fs
+        - node:fs/promises
+        - node:module
+        - node:path
+        - node:url
+      packages: []
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
@@ -845,6 +865,9 @@ boundaries:
       - tests/qualification/artifact/authoring-kit.qualification.ts
       - tests/qualification/artifact/project-execution.ts
       - tests/qualification/artifact/project-postgres.ts
+      - tests/qualification/artifact/workspace-paired-owner.ts
+      - tests/qualification/artifact/workspace-paired-channel.ts
+      - tests/qualification/artifact/workspace-paired-channel.test.ts
       - tests/qualification/artifact/lmu-postgres-host-proxy.ts
       - tests/qualification/artifact/project-kit.ts
       - tests/qualification/artifact/project-packet.ts
@@ -1011,6 +1034,7 @@ boundaries:
         - node:worker_threads
         - node:process
         - node:module
+        - node:stream
       runtimeReferences: []
   - id: repository.composed-review-consumer
     dependencyMode: development
