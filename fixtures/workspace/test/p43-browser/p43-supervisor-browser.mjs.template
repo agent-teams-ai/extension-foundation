@@ -180,8 +180,8 @@ async function main() {
   const devRoot = await realpath(required('P43_P42_DEV_ROOT'))
   const carol = await realpath(required('P43_P42_CAROL'))
   if (await digest(carol) !== 'db59d5264296b68e9a7d1a0daf483571c6d656459991f2de1972edf2adddbe19' ||
-      process.env.P43_P42_SCRIPT_SHA256 !== 'cd16084367c81dbd27a1f3ad418872defc2cbe7cd67eb34f8ea7714dac615529' ||
-      process.env.P43_P42_FRAME_SHA256 !== 'd9e41f52b43c69167da81a48432f94abbb2b0e0fa495a9ff13aa1d17d0af68f0') bad('browser-cohort-invalid')
+      process.env.P43_P42_SCRIPT_SHA256 !== '5b3fef2bcaabe451849d439a64cc58137ed628bc8db082a3f47fec19f549db7d' ||
+      process.env.P43_P42_FRAME_SHA256 !== 'a1728dba66329c452f923aa6dad07b8ff4d38ba302a0494ff46731403f8ac35f') bad('browser-cohort-invalid')
   const devInfo = await lstat(devRoot)
   if (!devInfo.isDirectory() || devInfo.isSymbolicLink() || (devInfo.mode & 0o077) !== 0 || (process.getuid && devInfo.uid !== process.getuid()) ||
       !within(devRoot, runner) || !within(devRoot, observerPath)) bad('browser-runner-invalid')
