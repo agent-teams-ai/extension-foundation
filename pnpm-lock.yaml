@@ -31,8 +31,8 @@ catalogs:
       specifier: 0.4.2
       version: 0.4.2
     '@get-modular/observation':
-      specifier: 0.3.1
-      version: 0.3.1
+      specifier: 0.3.2
+      version: 0.3.2
     '@get-modular/resources':
       specifier: 0.3.2
       version: 0.3.2
@@ -504,7 +504,7 @@ importers:
         version: 0.4.2(@get-modular/assembly@0.10.1)(@get-modular/conformance@0.7.2(@get-modular/assembly@0.10.1)(@get-modular/core@0.10.1)(@get-modular/resources@0.3.2))(@get-modular/core@0.10.1)(effect@4.2.2)
       '@get-modular/observation':
         specifier: 'catalog:'
-        version: 0.3.1(@get-modular/resources@0.3.2)
+        version: 0.3.2(@get-modular/resources@0.3.2)
       '@get-modular/resources':
         specifier: 'catalog:'
         version: 0.3.2
@@ -1248,11 +1248,11 @@ packages:
       '@get-modular/conformance':
         optional: true
 
-  '@get-modular/observation@0.3.1':
-    resolution: {integrity: sha512-rvqvBpzqvC0giY2sauUritTOv4UyKnpYHQ0QhOqm1gSpqQb4It3o0ZqJL5hhZfnQFBthSBQCQ5bIeB5YU0GaTQ==}
+  '@get-modular/observation@0.3.2':
+    resolution: {integrity: sha512-9NFLqZt47lEeoFqVxweMtqOobrvXzvHJvkHQHtBI4G4kCet8thpJkw5yxUobd/UC5AouhDwC6OrzEXY6ED8P7Q==}
     engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
     peerDependencies:
-      '@get-modular/resources': workspace:^
+      '@get-modular/resources': ^0.3.2
 
   '@get-modular/resources@0.3.2':
     resolution: {integrity: sha512-4y8vvlOmeUYXTbG7K/roG4Z25yL/Io4du3FkoFabpSZ2zEVBO9edN1wQALDvWsMwa3WORh23G+k2gdkwJgAT9w==}
@@ -4112,7 +4112,7 @@ snapshots:
     optionalDependencies:
       '@get-modular/conformance': 0.7.2(@get-modular/assembly@0.10.1)(@get-modular/core@0.10.1)(@get-modular/resources@0.3.2)
 
-  '@get-modular/observation@0.3.1(@get-modular/resources@0.3.2)':
+  '@get-modular/observation@0.3.2(@get-modular/resources@0.3.2)':
     dependencies:
       '@get-modular/resources': 0.3.2
 
