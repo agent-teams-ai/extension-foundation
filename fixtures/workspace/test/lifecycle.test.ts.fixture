@@ -24,12 +24,20 @@ const hash = async (path: string): Promise<string> => createHash('sha256').updat
 const code = async (work: () => Promise<unknown>): Promise<string> => {
   try { await work(); return 'done' } catch (error) { return error instanceof HostError ? error.code : String(error) }
 }
+const timed = async <T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([promise, new Promise<T>(resolve => { timer = setTimeout(() => resolve(fallback), ms) })])
+  } finally { if (timer !== undefined) clearTimeout(timer) }
+}
 
-test('installed Workspace PG lifecycle cohort: install, update, rollback, disable, remove, reuse with refusals and owner loss', { timeout: 240000 }, async t => {
+test('installed Workspace PG lifecycle cohort: install, update, rollback, disable, remove, reuse with refusals, owner loss, operation rights and kill at each update write', { timeout: 600000 }, async t => {
   const v1 = join(input, 'owner-ivy/plugin-counter/v-1.0.0/plugin.tgz')
   const v2 = join(input, 'owner-ivy/plugin-counter/v-2.0.0/plugin.tgz')
+  const obj = join(input, 'owner-ivy/plugin-obj/v-1.0.0/plugin.tgz')
   assert.equal(await hash(v1), '9b2a5e10d407e39b9532f9f706b0ef94d3d6f55b11926c5859cd5d8a3c514e88')
   assert.equal(await hash(v2), '8392c13529c07bb51a633440293d3e0d3554b1099fe3c2d911828d771bb051b8')
+  assert.equal(await hash(obj), '58f64e8f8fdd6ef2a649456b5d5627f02502e7509210f8681c790016812fded9')
   let owner = await openWorkspaceStorage(config, { initialize: true, dataDirectory, secretKeyFile: keyFile })
   let app: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined
   const capabilities: Capabilities = { list: () => [], run: async () => { throw new Error('workspace-lifecycle-no-application-capability') } }
@@ -72,8 +80,8 @@ test('installed Workspace PG lifecycle cohort: install, update, rollback, disabl
     assert.deepEqual(await only(), installView)
     assert.deepEqual(await states(), installState)
     assert.deepEqual(await area.call('ivy/counter/read', {}, admin), { value: 7, format: 'count' })
-    // Observed boundary: a direct person call of a plugin-owned operation is not asked of
-    // application rights (rightsStep applies to capabilities), so a non-member read succeeds.
+    // An operation without an object field is still not asked of application rights;
+    // the object-bearing operation is checked in the gate step below.
     const guestRead = await code(() => area.call('ivy/counter/read', {}, guest))
     t.diagnostic(JSON.stringify({ step: 'refused-guest', view: await only(), guestRead }))
 
@@ -218,7 +226,131 @@ test('installed Workspace PG lifecycle cohort: install, update, rollback, disabl
       await successor.close()
       await successor.cleanupExecution()
     }
+
+    // 9. the fixed operation-rights gate (Host #180 94d43b2d): a direct person call of an
+    // operation with an object field is asked of the application rights and refused for a non-member.
+    owner = await openWorkspaceStorage(config, { dataDirectory, secretKeyFile: keyFile })
+    let gate: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined = await openWorkspaceApplication(owner, { capabilities, rights: oneOwner(admin.id) })
+    try {
+      const gateArea = await gate.host.area('org-a')
+      const objPreview = await gateArea.preview('file:' + obj, admin)
+      assert.equal(objPreview.manifest.id, 'ivy/obj')
+      assert.equal((await gateArea.install(objPreview.preview, admin)).status, 'selected')
+      assert.equal(await gateArea.call('ivy/obj/read', { noteId: 'n7' }, admin), 'ok:n7')
+      const guestObjectRead = await code(() => gateArea.call('ivy/obj/read', { noteId: 'n7' }, guest))
+      assert.equal(guestObjectRead, 'denied')
+      t.diagnostic(JSON.stringify({ step: 'operation-rights-gate', admin: 'ok:n7', guest: guestObjectRead }))
+      const objRemoval = await gateArea.previewRemoval('ivy/obj', admin)
+      assert.equal((await gateArea.remove(objRemoval.preview, admin, 'delete')).status, 'removed')
+      assert.equal((await gateArea.list()).length, 1)
+      const gateReport = await gate.close()
+      gate = undefined
+      assert.equal(gateReport.complete, true)
+      assert.equal(gateReport.settled, true)
+    } finally { if (gate !== undefined) await gate.close() }
+
+    // 10. kill at each write of an update: the durable result is the old or new whole
+    // selection with matching data, and the original operation is recoverable.
+    let crashEnabled = false
+    let crashWrites = 0
+    let crashAt = Number.POSITIVE_INFINITY
+    const hit = () => {
+      if (!crashEnabled) return
+      crashWrites++
+      if (crashWrites === crashAt) throw new Error('workspace-lifecycle-simulated-crash')
+    }
+    const wrapped = (ports: Awaited<ReturnType<typeof openWorkspaceStorage>>) => ({
+      ...ports,
+      storage: {
+        ...ports.storage,
+        installationSlots: {
+          ...ports.storage.installationSlots,
+          claim: (...args: Parameters<typeof ports.storage.installationSlots.claim>) => { hit(); return ports.storage.installationSlots.claim(...args) },
+          release: (...args: Parameters<typeof ports.storage.installationSlots.release>) => { hit(); return ports.storage.installationSlots.release(...args) },
+          observe: (...args: Parameters<typeof ports.storage.installationSlots.observe>) => { hit(); return ports.storage.installationSlots.observe(...args) },
+          compare: (...args: Parameters<typeof ports.storage.installationSlots.compare>) => { hit(); return ports.storage.installationSlots.compare(...args) },
+        },
+        save: (...args: Parameters<typeof ports.storage.save>) => { hit(); return ports.storage.save(...args) },
+        remove: (...args: Parameters<typeof ports.storage.remove>) => { hit(); return ports.storage.remove(...args) },
+      },
+      history: {
+        ...ports.history,
+        append: (...args: Parameters<typeof ports.history.append>) => { hit(); return ports.history.append(...args) },
+        prune: (...args: Parameters<typeof ports.history.prune>) => { hit(); return ports.history.prune(...args) },
+      },
+    })
+    const killRun = async (killPoint: number) => {
+      owner = await openWorkspaceStorage(config, { dataDirectory, secretKeyFile: keyFile })
+      await owner.reset()
+      const ports = wrapped(owner)
+      let attempt: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined = await openWorkspaceApplication(ports, { capabilities, rights: oneOwner(admin.id) })
+      let operation: string | undefined
+      try {
+        const attemptArea = await attempt.host.area('org-a')
+        const p1 = await attemptArea.preview('file:' + v1, admin)
+        assert.equal((await attemptArea.install(p1.preview, admin)).status, 'selected')
+        assert.deepEqual(await attemptArea.call('ivy/counter/write', { value: 7 }, admin), { value: 7 })
+        const p2 = await attemptArea.preview('file:' + v2, admin)
+        operation = p2.operation
+        crashWrites = 0; crashAt = killPoint; crashEnabled = true
+        let outcome: string
+        try {
+          const result = await attemptArea.update(p2.preview, admin)
+          outcome = `status:${result.status}`
+        } catch (error) {
+          outcome = error instanceof HostError ? `host:${error.code}` : `throw:${String(error)}`
+        }
+        crashEnabled = false
+        const writes = crashWrites
+        const died = await timed((async () => {
+          const dying = new Client(config)
+          await dying.connect()
+          try {
+            await dying.query('SELECT pg_terminate_backend($1)', [owner!.backendPid])
+          } finally { await dying.end() }
+          await owner!.lost
+          return true
+        })(), 5000, false)
+        assert.equal(died, true, 'owner loss must be observed after the simulated crash')
+        await timed((attempt.close() as Promise<unknown>).catch(() => undefined), 5000, undefined)
+        attempt = undefined
+        owner = await openWorkspaceStorage(config, { dataDirectory, secretKeyFile: keyFile })
+        const verify: Awaited<ReturnType<typeof openWorkspaceApplication>> = await openWorkspaceApplication(owner, { capabilities, rights: oneOwner(admin.id) })
+        try {
+          const verifyArea = await verify.host.area('org-a')
+          const listed = await verifyArea.list()
+          assert.equal(listed.length, 1)
+          const view = listed[0]!
+          assert.equal(view.plugin, 'ivy/counter')
+          assert.equal(view.status, 'running')
+          assert.ok(view.version === '1.0.0' || view.version === '2.0.0', `whole old or new selection, got ${view.version}`)
+          const read = await verifyArea.call('ivy/counter/read', {}, admin)
+          assert.deepEqual(read, view.version === '1.0.0' ? { value: 7, format: 'count' } : { value: 7, format: 'amount' })
+          const op = await code(() => verifyArea.operation('ivy/counter', operation!, admin))
+          return { killPoint: killPoint === Number.POSITIVE_INFINITY ? 'none' : killPoint, writes, outcome, version: view.version, data: read, operation: op }
+        } finally {
+          const report = await verify.close()
+          assert.equal(report.complete, true)
+          assert.equal(report.settled, true)
+        }
+      } finally {
+        if (attempt !== undefined) await timed((attempt.close() as Promise<unknown>).catch(() => undefined), 5000, undefined)
+      }
+    }
+    const baseline = await killRun(Number.POSITIVE_INFINITY)
+    assert.equal(baseline.version, '2.0.0')
+    assert.ok(typeof baseline.writes === 'number' && baseline.writes > 0, 'update must write')
+    t.diagnostic(JSON.stringify({ step: 'kill-baseline', ...baseline }))
+    const kills: unknown[] = []
+    for (let killPoint = 1; killPoint <= baseline.writes; killPoint++) {
+      const result = await killRun(killPoint)
+      kills.push(result)
+      t.diagnostic(JSON.stringify({ step: 'kill', ...result }))
+    }
+    t.diagnostic(JSON.stringify({ step: 'kills', count: kills.length, summary: kills.map((entry: any) => ({ killPoint: entry.killPoint, outcome: entry.outcome, version: entry.version, operation: entry.operation })) }))
     await rm(marker)
+    // Hosts abandoned by an injected crash can leave a handle that keeps this single TEST child alive.
+    setTimeout(() => process.exit(0), 250).unref()
   } finally {
     if (app !== undefined) {
       const report = await app.close()
