@@ -1,10 +1,10 @@
 import { createInterface } from "node:readline";
-import { pathToFileURL } from "node:url";
 import { HostError } from "@extension-foundation/host";
 import Type from "typebox";
 import { Compile } from "typebox/compile";
 import { CommandError, commandTable, type Command } from "./commands.ts";
 import { openApplication, StartupCleanupPending, StartupCleanupUnresolved } from "./application.ts";
+import { isEntryPoint } from "./entry-point.ts";
 
 // One JSON command per stdin line, one JSON reply per stdout line, logs on stderr.
 // Usage: node main.ts <data directory>. The process ends when stdin ends.
@@ -86,4 +86,4 @@ export async function main(directory: string | undefined, testProject?: NonNulla
   return completed;
 }
 
-if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv[2]);
+if (isEntryPoint(process.argv[1], import.meta.url)) await main(process.argv[2]);
