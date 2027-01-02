@@ -869,6 +869,13 @@
           "signature": "readonly list: () => Promise<readonly PluginView[]>;"
         },
         {
+          "canonicalReference": "@extension-foundation/host!CommandArea#newerVersions:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!CommandArea:interface",
+          "parentKind": "Interface",
+          "signature": "readonly newerVersions: () => Promise<NewerVersionsReport>;"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!CommandArea#objectRemoved:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/host!CommandArea:interface",
@@ -1770,6 +1777,62 @@
           "parentReference": "@extension-foundation/host!",
           "parentKind": "EntryPoint",
           "signature": "export interface NeedProblem"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!NewerVersion#at:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!NewerVersion:interface",
+          "parentKind": "Interface",
+          "signature": "readonly at: number;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!NewerVersion#plugin:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!NewerVersion:interface",
+          "parentKind": "Interface",
+          "signature": "readonly plugin: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!NewerVersion#source:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!NewerVersion:interface",
+          "parentKind": "Interface",
+          "signature": "readonly source: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!NewerVersion#version:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!NewerVersion:interface",
+          "parentKind": "Interface",
+          "signature": "readonly version: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!NewerVersion:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface NewerVersion"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!NewerVersionsReport#failed:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!NewerVersionsReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly failed: readonly string[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!NewerVersionsReport#items:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!NewerVersionsReport:interface",
+          "parentKind": "Interface",
+          "signature": "readonly items: readonly NewerVersion[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!NewerVersionsReport:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface NewerVersionsReport"
         },
         {
           "canonicalReference": "@extension-foundation/host!NodeKind:type",
@@ -6003,6 +6066,20 @@
           "signature": "readonly client: PluginClient;"
         },
         {
+          "canonicalReference": "@extension-foundation/host!MountOptions#content:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!MountOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly content?: HTMLElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!MountOptions#drawn:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!MountOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly drawn?: () => void;"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!MountOptions#element:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/host!MountOptions:interface",
@@ -6568,6 +6645,13 @@
           "parentReference": "@extension-foundation/host!PageSetup:interface",
           "parentKind": "Interface",
           "signature": "readonly trusted?: (event: Event) => boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!PageSetup#windows:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!PageSetup:interface",
+          "parentKind": "Interface",
+          "signature": "readonly windows?: import(\"./windows.ts\").WindowFrames;"
         },
         {
           "canonicalReference": "@extension-foundation/host!PageSetup:interface",
@@ -7151,6 +7235,76 @@
           "signature": "export type SettingsRevision = number | \"absent\";"
         },
         {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#client:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly client: PluginClient;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#element:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly element: HTMLElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#failed:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly failed?: (reason: FailureReason) => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: Json;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#page:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly page: PageSetup;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#point:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly point: SpotPoint;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface SpotOptions"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotPoint#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotPoint:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotPoint:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface SpotPoint"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotWay:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export type SpotWay = \"before\" | \"after\" | \"around\" | \"instead\";"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!StyleOwner#use:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/host!StyleOwner:interface",
@@ -7326,11 +7480,53 @@
           "signature": "export interface Wider"
         },
         {
+          "canonicalReference": "@extension-foundation/host!WindowFrame:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export type WindowFrame = (frame: {\n    readonly title: string;\n    readonly content: HTMLElement;\n    readonly close: () => void;\n}) => HTMLElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames#menu:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!WindowFrames:interface",
+          "parentKind": "Interface",
+          "signature": "readonly menu?: WindowFrame;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames#panel:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!WindowFrames:interface",
+          "parentKind": "Interface",
+          "signature": "readonly panel?: WindowFrame;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames#window:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!WindowFrames:interface",
+          "parentKind": "Interface",
+          "signature": "readonly window?: WindowFrame;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface WindowFrames"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!answersOf:function(1)",
           "kind": "Function",
           "parentReference": "@extension-foundation/host!",
           "parentKind": "EntryPoint",
           "signature": "export declare function answersOf(question: Question): readonly QuestionAnswer[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!attachSpot:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function attachSpot(options: SpotOptions): Mounted;"
         },
         {
           "canonicalReference": "@extension-foundation/host!browserTheme:function(1)",
@@ -7394,6 +7590,13 @@
           "parentReference": "@extension-foundation/host!",
           "parentKind": "EntryPoint",
           "signature": "export declare function mountView(options: MountOptions): Mounted;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!openQuestion:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function openQuestion(element: HTMLElement): () => void;"
         }
       ]
     },
@@ -8409,6 +8612,20 @@
           "signature": "readonly client: PluginClient;"
         },
         {
+          "canonicalReference": "@extension-foundation/host!MountOptions#content:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!MountOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly content?: HTMLElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!MountOptions#drawn:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!MountOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly drawn?: () => void;"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!MountOptions#element:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/host!MountOptions:interface",
@@ -8974,6 +9191,13 @@
           "parentReference": "@extension-foundation/host!PageSetup:interface",
           "parentKind": "Interface",
           "signature": "readonly trusted?: (event: Event) => boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!PageSetup#windows:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!PageSetup:interface",
+          "parentKind": "Interface",
+          "signature": "readonly windows?: import(\"./windows.ts\").WindowFrames;"
         },
         {
           "canonicalReference": "@extension-foundation/host!PageSetup:interface",
@@ -9585,6 +9809,76 @@
           "signature": "export type SettingsRevision = number | \"absent\";"
         },
         {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#client:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly client: PluginClient;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#element:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly element: HTMLElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#failed:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly failed?: (reason: FailureReason) => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: Json;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#page:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly page: PageSetup;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#point:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly point: SpotPoint;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface SpotOptions"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotPoint#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotPoint:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotPoint:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface SpotPoint"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotWay:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export type SpotWay = \"before\" | \"after\" | \"around\" | \"instead\";"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!StyleOwner#use:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/host!StyleOwner:interface",
@@ -9760,11 +10054,53 @@
           "signature": "export interface Wider"
         },
         {
+          "canonicalReference": "@extension-foundation/host!WindowFrame:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export type WindowFrame = (frame: {\n    readonly title: string;\n    readonly content: HTMLElement;\n    readonly close: () => void;\n}) => HTMLElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames#menu:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!WindowFrames:interface",
+          "parentKind": "Interface",
+          "signature": "readonly menu?: WindowFrame;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames#panel:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!WindowFrames:interface",
+          "parentKind": "Interface",
+          "signature": "readonly panel?: WindowFrame;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames#window:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!WindowFrames:interface",
+          "parentKind": "Interface",
+          "signature": "readonly window?: WindowFrame;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface WindowFrames"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!answersOf:function(1)",
           "kind": "Function",
           "parentReference": "@extension-foundation/host!",
           "parentKind": "EntryPoint",
           "signature": "export declare function answersOf(question: Question): readonly QuestionAnswer[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!attachSpot:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function attachSpot(options: SpotOptions): Mounted;"
         },
         {
           "canonicalReference": "@extension-foundation/host!browserTheme:function(1)",
@@ -9842,6 +10178,13 @@
           "parentReference": "@extension-foundation/host!",
           "parentKind": "EntryPoint",
           "signature": "export declare function mountView(options: MountOptions): Mounted;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!openQuestion:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function openQuestion(element: HTMLElement): () => void;"
         }
       ]
     },
@@ -10927,6 +11270,20 @@
           "signature": "readonly client: PluginClient;"
         },
         {
+          "canonicalReference": "@extension-foundation/host!MountOptions#content:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!MountOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly content?: HTMLElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!MountOptions#drawn:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!MountOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly drawn?: () => void;"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!MountOptions#element:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/host!MountOptions:interface",
@@ -11499,6 +11856,13 @@
           "parentReference": "@extension-foundation/host!PageSetup:interface",
           "parentKind": "Interface",
           "signature": "readonly trusted?: (event: Event) => boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!PageSetup#windows:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!PageSetup:interface",
+          "parentKind": "Interface",
+          "signature": "readonly windows?: import(\"./windows.ts\").WindowFrames;"
         },
         {
           "canonicalReference": "@extension-foundation/host!PageSetup:interface",
@@ -12250,6 +12614,83 @@
           "signature": "export interface ShownItem"
         },
         {
+          "canonicalReference": "@extension-foundation/host!Spot:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function Spot<I>(props: {\n    readonly point: PlacePoint<I>;\n    readonly input: NoInfer<I>;\n    readonly children?: ReactNode;\n}): ReactNode;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#client:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly client: PluginClient;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#element:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly element: HTMLElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#failed:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly failed?: (reason: FailureReason) => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: Json;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#page:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly page: PageSetup;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions#point:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotOptions:interface",
+          "parentKind": "Interface",
+          "signature": "readonly point: SpotPoint;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotOptions:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface SpotOptions"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotPoint#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!SpotPoint:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotPoint:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface SpotPoint"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!SpotWay:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export type SpotWay = \"before\" | \"after\" | \"around\" | \"instead\";"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!StyleOwner#use:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/host!StyleOwner:interface",
@@ -12425,11 +12866,53 @@
           "signature": "export interface Wider"
         },
         {
+          "canonicalReference": "@extension-foundation/host!WindowFrame:type",
+          "kind": "TypeAlias",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export type WindowFrame = (frame: {\n    readonly title: string;\n    readonly content: HTMLElement;\n    readonly close: () => void;\n}) => HTMLElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames#menu:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!WindowFrames:interface",
+          "parentKind": "Interface",
+          "signature": "readonly menu?: WindowFrame;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames#panel:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!WindowFrames:interface",
+          "parentKind": "Interface",
+          "signature": "readonly panel?: WindowFrame;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames#window:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/host!WindowFrames:interface",
+          "parentKind": "Interface",
+          "signature": "readonly window?: WindowFrame;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!WindowFrames:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface WindowFrames"
+        },
+        {
           "canonicalReference": "@extension-foundation/host!answersOf:function(1)",
           "kind": "Function",
           "parentReference": "@extension-foundation/host!",
           "parentKind": "EntryPoint",
           "signature": "export declare function answersOf(question: Question): readonly QuestionAnswer[];"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!attachSpot:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function attachSpot(options: SpotOptions): Mounted;"
         },
         {
           "canonicalReference": "@extension-foundation/host!browserTheme:function(1)",
@@ -12493,6 +12976,13 @@
           "parentReference": "@extension-foundation/host!",
           "parentKind": "EntryPoint",
           "signature": "export declare function mountView(options: MountOptions): Mounted;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/host!openQuestion:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/host!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function openQuestion(element: HTMLElement): () => void;"
         },
         {
           "canonicalReference": "@extension-foundation/host!usePluginClient:function(1)",
