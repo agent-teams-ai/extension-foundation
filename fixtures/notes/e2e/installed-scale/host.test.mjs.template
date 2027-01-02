@@ -118,30 +118,50 @@ test('installed unique plugins each answer one call and the Host settles', async
       console.log(JSON.stringify({ phase: 'profiles', eligible: listed.length, active: activeCalls, connected, scheduled, watched: connected, messageBytes }))
       const measure = async work => { const from = performance.now(); await bounded(work()); return performance.now() - from }
       const callOnce = async entry => { const token = randomUUID(); assert.deepEqual(await area.call(entry.operation, { token }, subject), { plugin: entry.id, token }) }
-      const toggle = async entry => {
-        const current = (await bounded(area.list())).find(view => view.plugin === entry.id)
-        assert.ok(current && current.enabled && current.status === 'running')
-        await bounded(area.disable(entry.id, current.revision, subject))
-        const disabled = await bounded(area.list()).then(list => list.find(view => view.plugin === entry.id))
-        assert.ok(disabled && !disabled.enabled && disabled.status === 'disabled')
-        await bounded(area.enable(entry.id, disabled.revision, subject))
-        const enabled = await bounded(area.list()).then(list => list.find(view => view.plugin === entry.id))
-        assert.ok(enabled && enabled.enabled && enabled.status === 'running')
+      const revisionOf = async entry => {
+        const view = (await bounded(area.list())).find(value => value.plugin === entry.id)
+        assert.ok(view, `missing ${entry.id}`)
+        return view
+      }
+      // One disable and one enable each are the budget's own unit ("enabling, disabling ... one plugin").
+      const disableOnce = async entry => {
+        const current = await revisionOf(entry)
+        assert.ok(current.enabled && current.status === 'running')
+        const ms = await measure(() => area.disable(entry.id, current.revision, subject))
+        const disabled = await revisionOf(entry)
+        assert.ok(!disabled.enabled && disabled.status === 'disabled')
+        return ms
+      }
+      const enableOnce = async entry => {
+        const current = await revisionOf(entry)
+        assert.ok(!current.enabled && current.status === 'disabled')
+        const ms = await measure(() => area.enable(entry.id, current.revision, subject))
+        const enabled = await revisionOf(entry)
+        assert.ok(enabled.enabled && enabled.status === 'running')
+        return ms
       }
       // Warm-up: one unrecorded round, then 10 recorded rounds of the same operations.
-      await measure(() => ready()); await measure(() => callOnce(activeEntries[0])); await measure(() => toggle(plain))
-      const samples = { ready: [], call: [], toggle: [] }
+      await measure(() => ready()); await measure(() => callOnce(activeEntries[0]))
+      await disableOnce(plain); await enableOnce(plain)
+      const samples = { ready: [], call: [], disable: [], enable: [] }
       for (let round = 1; round <= 10; round++) {
         const readyMs = await measure(() => ready())
         const callMs = await measure(() => callOnce(activeEntries[round % activeEntries.length]))
-        const toggleMs = await measure(() => toggle(plain))
-        samples.ready.push(readyMs); samples.call.push(callMs); samples.toggle.push(toggleMs)
-        console.log(JSON.stringify({ phase: 'measure', round, readyMs, callMs, toggleMs }))
+        const disableMs = await disableOnce(plain)
+        const enableMs = await enableOnce(plain)
+        samples.ready.push(readyMs); samples.call.push(callMs); samples.disable.push(disableMs); samples.enable.push(enableMs)
+        console.log(JSON.stringify({ phase: 'measure', round, readyMs, callMs, disableMs, enableMs }))
       }
-      const summary = { readyMs: { median: median(samples.ready), worst: Math.max(...samples.ready) }, callMs: { median: median(samples.call), worst: Math.max(...samples.call) }, toggleMs: { median: median(samples.toggle), worst: Math.max(...samples.toggle) } }
-      assert.ok(summary.readyMs.median <= 100, `place ready list median ${summary.readyMs.median} exceeds 100 ms`)
-      assert.ok(summary.toggleMs.median <= 1000, `disable+enable median ${summary.toggleMs.median} exceeds 1 s`)
+      const summary = {
+        readyMs: { median: median(samples.ready), worst: Math.max(...samples.ready) },
+        callMs: { median: median(samples.call), worst: Math.max(...samples.call) },
+        disableMs: { median: median(samples.disable), worst: Math.max(...samples.disable) },
+        enableMs: { median: median(samples.enable), worst: Math.max(...samples.enable) },
+      }
       console.log(JSON.stringify({ phase: 'measured', ...summary, messageBytes, addedRssKiB: Math.round((process.memoryUsage().rss - baselineRss) / 1024) }))
+      assert.ok(summary.readyMs.median <= 100, `place ready list median ${summary.readyMs.median} exceeds 100 ms`)
+      assert.ok(summary.disableMs.median <= 1000, `disable median ${summary.disableMs.median} exceeds 1 s`)
+      assert.ok(summary.enableMs.median <= 1000, `enable median ${summary.enableMs.median} exceeds 1 s`)
     }
     const called = performance.now(), results = []
     for (const entry of input.entries) {
