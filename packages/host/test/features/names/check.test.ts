@@ -156,3 +156,20 @@ test("the uses that a handler of an own operation never gets name no object", as
   const main = contribution("a/b/main", own.id, [{ id: issues.id }, { id: issues.id, on: { wrong: "x" } }], "handle")
   assert.deepEqual(found(names.check("test", manifest("a/b", { opens: { operations: [own] }, contributes: [main] }), [])), [])
 })
+
+
+test("only an unmapped add view on a declared place may bind its input", async () => {
+  const names = await namesOf([issues])
+  const place = { id: "c/d/tabs", exportName: "tabs", kind: "tab", input: schema("projectId") }
+  const owner = manifest("c/d", { opens: { places: [place] } })
+  const use = { id: issues.id, on: { project: "projectId" } }
+  const view = { web: "w.js", styles: "shared" as const, html: false }
+  const add = { ...contribution("a/b/page", place.id, [use]), views: [view] }
+  const check = (entry: typeof add) => found(names.check("test", manifest("a/b", { contributes: [entry] }), [owner]))
+  assert.deepEqual(check(add), [])
+  assert.deepEqual(check({ ...add, input: { subject: "projectId" } }), [["bad-on", add.id, issues.id]])
+  assert.deepEqual(check({ ...add, views: [] }), [["bad-on", add.id, issues.id]])
+  assert.deepEqual(check({ ...add, action: "change" }), [["bad-on", add.id, issues.id]])
+  assert.deepEqual(check({ ...add, target: "c/d/missing" }), [["bad-on", add.id, issues.id]])
+  assert.deepEqual(check({ ...add, uses: [{ id: issues.id, on: { project: "absent" } }] }), [["bad-on", add.id, issues.id]])
+})

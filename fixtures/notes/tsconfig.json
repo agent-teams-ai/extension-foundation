@@ -9,5 +9,5 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts", "e2e/**/*.ts"],
-  "exclude": ["e2e/desktop*.ts"]
+  "exclude": ["e2e/desktop*.ts", "e2e/c33-electron-wiring.ts", "e2e/c33-electron-wiring.test.ts"]
 }

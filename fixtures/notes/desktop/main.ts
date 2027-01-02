@@ -10,15 +10,12 @@ import { relayChildFrame } from "./child-frame.js";
 import { notesDocument, notesResource, sameNotesDocument } from "./app-origin.js";
 import { ClaimError, createClaimBroker } from "./claim-broker.js";
 import { claimLimits } from "./claim-config.js";
+import { c33ChildEntry, c33WindowProjects } from "./c33-config.js";
+import { transportRequest } from "./transport-request.js";
 import { desktopLaunchInputs } from "./launch-input.js";
 
 const session = Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const closed = { additionalProperties: false };
-const request = Type.Union([
-  Type.Object({ kind: Type.Literal("open"), session }, closed),
-  Type.Object({ kind: Type.Literal("close"), session }, closed),
-  Type.Object({ kind: Type.Literal("message"), session, text: Type.String({ maxLength: 1048576 }) }, closed),
-]);
 const moduleRequest = Type.Union([
   Type.Object({ kind: Type.Literal("open"), session, request: session,
     from: Type.Object({ reference: Type.String({ minLength: 1, maxLength: 200 }) }, closed),
@@ -31,7 +28,7 @@ interface Attachment {
 }
 const attachments = new Map<number, Attachment>();
 const windows = new Set<BrowserWindow>();
-const sequences = new WeakMap<BrowserWindow, number>();
+const sequences = new WeakMap<BrowserWindow, { last: number; readonly project?: "P7" | "P8" }>();
 const directory = fileURLToPath(new URL(".", import.meta.url));
 protocol.registerSchemesAsPrivileged([{ scheme: "notes", privileges: { standard: true, secure: true } }]);
 let windowSequence = 0;
@@ -44,7 +41,7 @@ app.disableHardwareAcceleration();
 const profile = process.env["EF_NOTES_PROFILE"] ?? "local";
 if (profile !== "local" && profile !== "other") throw new Error("notes-profile-invalid");
 const launch = { node, data, profile };
-const createChild = () => spawn(launch.node, [fileURLToPath(new URL("../../src/main.ts", import.meta.url)), launch.data, "--connections"], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, EF_NOTES_PROFILE: launch.profile } });
+const createChild = () => spawn(launch.node, [fileURLToPath(new URL(c33ChildEntry ?? "../../src/main.ts", import.meta.url)), launch.data, "--connections"], { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, EF_NOTES_PROFILE: launch.profile } });
 let child = createChild();
 let childEnded = false;
 let reconnecting = false;
@@ -104,7 +101,7 @@ ipcMain.on("notes:transport", (event, value: unknown) => {
   const window = [...windows].find(candidate => !candidate.isDestroyed() && candidate.webContents === event.sender);
   const frame = event.senderFrame;
   if (window === undefined || frame === null || frame.detached || frame !== window.webContents.mainFrame || !sameNotesDocument(frame.url) || !sameNotesDocument(event.sender.getURL())) return;
-  if (!Value.Check(request, value)) return;
+  if (!Value.Check(transportRequest, value)) return;
   if (reconnecting || childEnded || quitting || unavailable) {
     if (unavailable || (reconnecting && (claimBroker?.pending() ?? 0) > 0)) window.webContents.send("notes:frame", { kind: "message", session: value.session,
       text: JSON.stringify({ kind: "application", value: { kind: "unavailable", code: "cleanup-not-settled" } }) });
@@ -117,11 +114,13 @@ ipcMain.on("notes:transport", (event, value: unknown) => {
     if (existing !== undefined && new TextEncoder().encode(value.text).byteLength <= 1048576) send({ kind: "message", connection: existing.id, text: value.text });
     return;
   }
-  if (value.session <= (sequences.get(window) ?? 0) || [...attachments.values()].some(attachment => attachment.window === window)) return;
-  sequences.set(window, value.session);
+  const owner = sequences.get(window);
+  if (owner === undefined || value.session <= owner.last || [...attachments.values()].some(attachment => attachment.window === window)) return;
+  owner.last = value.session;
   const attachment: Attachment = { window, session: value.session, id: ++sequence, modules: new Map(), lastModuleRequest: 0 };
   attachments.set(attachment.id, attachment);
-  send({ kind: "connect", connection: attachment.id });
+  // Only the native window owner selects a TEST candidate; renderer IPC never carries it.
+  send({ kind: "connect", connection: attachment.id, ...(owner.project === undefined ? {} : { project: owner.project }) });
 });
 
 ipcMain.on("notes:module", (event, value: unknown) => {
@@ -217,7 +216,10 @@ app.on("before-quit", event => {
 });
 
 async function createWindow(): Promise<void> {
-  const ownedSession = electronSession.fromPartition(`notes-window-${++windowSequence}`);
+  const ordinal = ++windowSequence;
+  const project = c33WindowProjects?.at(ordinal - 1);
+  if (c33WindowProjects !== undefined && project === undefined) throw new Error("notes-test-project-unconfigured");
+  const ownedSession = electronSession.fromPartition(`notes-window-${ordinal}`);
   ownedSession.protocol.handle("notes", request => {
     const resource = notesResource(request.method, request.url);
     if (resource !== undefined) return net.fetch(pathToFileURL(join(directory, resource)).href);
@@ -240,6 +242,7 @@ async function createWindow(): Promise<void> {
   window.on("closed", () => { try { ownedSession.protocol.unhandle("notes"); } finally { closeWindow(window); } });
   try {
     windows.add(window);
+    sequences.set(window, { last: 0, ...(project === undefined ? {} : { project }) });
     window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     window.webContents.on("will-navigate", event => { event.preventDefault(); });
     window.webContents.on("will-frame-navigate", event => { event.preventDefault(); });

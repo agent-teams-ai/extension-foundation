@@ -1,0 +1,27 @@
+--- a/p41-history-field-102-run.sh
++++ b/p41-history-field-102-run.sh
+@@ -23 +23 @@
+-d808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750  bob.plugin.tgz
++303de001418216387b1a84d7f5b74ff1523d81c5071fc811e5203c08b18a5a72  bob.plugin.tgz
+@@ -25,0 +26 @@
++471d651f4a647964c3e5286cf19ea65c3d1256fd776192713def9485722e735a  bob-sdk.tgz
+@@ -39 +40 @@
+-mkdir "$EF_P41_SCRATCH/parity"
++mkdir "$EF_P41_SCRATCH/field102-parity"
+@@ -41 +42 @@
+- directory="$EF_P41_SCRATCH/parity/$archive"
++ directory="$EF_P41_SCRATCH/field102-parity/$archive"
+@@ -50,0 +52 @@
++bob-sdk.tgz @bob/history-contract
+@@ -60,2 +62,9 @@
+-printf '%s  %s\n' 06ada0f9a7a122c216f04e51157ad7a11b082399e474a5a2f379d2e4c398885f p41-bob-browser.test.ts | sha256sum -c -
+-exec node --test p41-bob-browser.test.ts
++sha256sum -c <<'SOURCES'
++1c0cec57da0f9645214293da45887e147c1d4dab3a0cc8b1373093ef4068dd19  p41-history-field-102.test.ts
++ff09136c941a1303a88bb18858c01cef83153de928df18e32e87dbe14d418736  e2e/desktop-p41-server.ts
++eb4ad2715bea5d4bd395df7524d53356f54cbcc13ef6ca72d4b070951ae0bb63  e2e/installed-field-assertions.ts
++41e84d4bca3d24cea8e063139a91ed75f9d71aeaa1b7cd9ed5c52aa9affa31c5  e2e/transport-gate.ts
++bfd1ba4df96751b4c1bb0f926221b5e962f1d8309c16ed982941c97d53a81cb6  e2e/browser-delivery-observer.ts
++017bd3389e17a0e31ed3ec942dd34e9704efdc20c8f0856a310b8c84cdad1dda  e2e/owner-storage-gate.ts
++SOURCES
++exec node --test p41-history-field-102.test.ts

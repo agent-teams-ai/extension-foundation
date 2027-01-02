@@ -1,5 +1,5 @@
 import { openHost, PluginFileUnavailable } from "@extension-foundation/host";
-import type { Area, CleanupReport, PluginFiles } from "@extension-foundation/host";
+import type { Area, Capabilities, CleanupReport, PluginFiles } from "@extension-foundation/host";
 import type { Json } from "@extension-foundation/core";
 import { noteSaved } from "@notes/app-contract";
 import { applicationCapabilities, applicationRights } from "./app.ts";
@@ -64,7 +64,14 @@ async function releaseAfterFailure(orm: Awaited<ReturnType<typeof openDatabase>>
 export async function openApplication(directory: string, options: {
   readonly connections?: boolean;
   readonly borrow?: (value: TestApplicationBorrow) => void;
-} = {}): Promise<Application & { readonly connections: ReturnType<typeof connectionLines> | undefined }> {
+  /** Synthetic C3 owner remains borrowed and must outlive the Host's settled close. */
+  readonly testProject?: {
+    readonly capabilities: (base: Capabilities) => Capabilities;
+    readonly opening: NonNullable<Parameters<typeof connectionLines>[0]["projectOpening"]>;
+    /** Optional synthetic setup uses the existing area before any connection is admitted. */
+    readonly prepare?: (area: Area) => Promise<void>;
+  };
+} = {}): Promise<Omit<Application, "close"> & { readonly close: () => Promise<CleanupReport>; readonly connections: ReturnType<typeof connectionLines> | undefined }> {
   const account = connectionAccount(process.env["EF_NOTES_PROFILE"]);
   const orm = await openDatabase(directory);
   let connections: ReturnType<typeof connectionLines> | undefined;
@@ -88,7 +95,7 @@ export async function openApplication(directory: string, options: {
     hostOptions = {
       storage: ports.storage,
       ...hostPorts,
-      capabilities: applicationCapabilities(notes, change, async (_id, input, origin) => {
+      capabilities: ((base: Capabilities) => options.testProject === undefined ? base : options.testProject.capabilities(base))(applicationCapabilities(notes, change, async (_id, input, origin) => {
         if (!isObject(input) || typeof input.title !== "string") throw new TypeError("invalid notification");
         if (origin.signal.aborted) throw new Error("cancelled");
         const data: PageData = { kind: "notification", title: input.title,
@@ -97,7 +104,7 @@ export async function openApplication(directory: string, options: {
         };
         connections?.publish(data, input.to === "me" ? origin.subject.id : local.id);
         return null;
-      }),
+      })),
       events: [noteSaved],
       rights: applicationRights(local.id, change),
       secrets: secretStore(orm, directory),
@@ -123,6 +130,7 @@ export async function openApplication(directory: string, options: {
   const close = () => { borrowedLive = false; return closeOwned(); };
   try {
     const area = await host.area("notes");
+    await options.testProject?.prepare?.(area);
     // Synthetic failure point for observing the existing Host and SQLite owners.
     if (process.env["NOTES_FAULT"] === "startup-after-area") throw new Error("notes-test-startup-after-area");
     output = options.connections === true ? connectionOutput(process.stdout, () => {
@@ -131,6 +139,7 @@ export async function openApplication(directory: string, options: {
     const claims = output === undefined ? undefined : claimPolicy(hostPorts.files);
     connections = output === undefined ? undefined : connectionLines({ area, by: account,
       display: { ordinaryDraftFields: [{ plugin: "hana/desk", state: "hana/desk/draft", field: "/text" }] },
+      ...(options.testProject === undefined ? {} : { projectOpening: options.testProject.opening }),
       send: output.send,
       ...(claims === undefined ? {} : { assets: { ...claims.assets, write: output.settled }, claims: claims.claims }),
     });

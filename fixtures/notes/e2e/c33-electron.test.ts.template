@@ -1,0 +1,87 @@
+// Synthetic Linux TEST: one real Electron window and one P7 opening.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { openDesktop, desktopsClosed } from './e2e/desktop-harness.ts'
+
+const app = process.env['EF_C33_TEST_APP']
+const input = process.env['EF_C33_INPUT']
+if (app === undefined || input === undefined) throw new Error('c33-test-input-required')
+const fixtures = [
+  { name: 'acme', id: 'acme/projects', sha: '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453' },
+  { name: 'bob', id: 'bob/history', sha: 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750' },
+] as const
+const packageDigest = 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242'
+const webDigest = 'sha256:fc53bea24ad71564b54ae3bee1e311c1aa790323fa3ed61fc0b76ebb6d8ef3a5'
+
+test('installed Bob renders the real P7 Projects history in Electron', { timeout: 120000 }, async () => {
+  for (const item of fixtures) {
+    const actual = createHash('sha256').update(await readFile(join(input, item.name + '.plugin.tgz'))).digest('hex')
+    assert.equal(actual, item.sha)
+  }
+  const data = await mkdtemp(join(tmpdir(), 'ef-c33-electron-'))
+  let desktop: Awaited<ReturnType<typeof openDesktop>> | undefined
+  let complete = false
+  try {
+    desktop = await openDesktop(app, data, 'local', true)
+    const page = desktop.window
+    // A fresh P7 view asks before navigation; answer only this input-bound personal request.
+    const modal = page.getByRole('dialog', { name: 'Important permission decision', exact: true })
+    await modal.waitFor({ timeout: 20000 })
+    await modal.getByRole('heading', { name: 'test/projects.readHistory', exact: true }).waitFor()
+    await modal.getByText('bob/history requests read', { exact: true }).waitFor()
+    if (await modal.getByRole('checkbox', { name: 'Apply this decision to everyone', exact: true }).count()) {
+      throw new Error('c33-read-grant-not-personal')
+    }
+    await modal.getByRole('button', { name: 'once test/projects.readHistory', exact: true }).click()
+    await modal.waitFor({ state: 'detached', timeout: 10000 })
+    const oracle = (mode: 'before' | 'after', id?: string) => spawnSync('python3', [join(app, 'c33-once-oracle.py'), data, mode, ...(id === undefined ? [] : [id])], { encoding: 'utf8', timeout: 3000 })
+    const poll = async (mode: 'before' | 'after', id?: string) => {
+      const deadline = Date.now() + 10000
+      while (Date.now() < deadline) {
+        const result = oracle(mode, id)
+        if (result.status === 0) return result.stdout.trim()
+        if (result.status !== 1) throw new Error('c33-once-oracle-failed:' + mode)
+        await page.waitForTimeout(100)
+      }
+      throw new Error('c33-once-oracle-timeout:' + mode)
+    }
+    const grant = await poll('before')
+    assert.ok(grant.length > 0)
+    process.stdout.write('C3 TEST once decision: confirmed\n')
+    // A person explicitly closes and reopens the existing view once after the decision.
+    const history = page.getByRole('region', { name: 'Projects', exact: true }).getByRole('article', { name: 'History', exact: true })
+    const old = await history.elementHandle(); assert.ok(old)
+    await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
+    await page.waitForFunction(element => !element.isConnected, old)
+    await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+    await history.getByText('Маяк → Парус', { exact: true }).waitFor({ timeout: 20000 })
+    assert.equal(await poll('after', grant), 'consumed')
+    process.stdout.write('C3 TEST once grant: consumed; visible P7 history confirmed\n')
+    await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
+    for (const item of fixtures) {
+      await page.getByRole('listitem', { name: item.id, exact: true })
+        .getByText(item.id + ' 1.0.0: running', { exact: true }).waitFor({ timeout: 15000 })
+    }
+    await desktop.close()
+    assert.ok(desktopsClosed())
+    const receipts = desktop.i8bReceipts(); desktop = undefined
+    assert.equal(receipts.filter(entry => entry.kind === 'c33-close-complete').length, 1)
+    const reads = receipts.filter(entry => entry.kind === 'notes-i8b-read').map(entry => entry.value as { packageDigest: string; fileDigest: string; size: number; bytes: number; active: number; held: number })
+    assert.ok(reads.some(read => read.packageDigest === packageDigest && read.fileDigest === webDigest && read.size === 381717 && read.bytes === 381717))
+    assert.ok(receipts.some(entry => entry.kind === 'notes-i8b-frame' && (entry.value as { kind?: string }).kind === 'asset-complete'))
+    const actualReads = receipts.filter(entry => entry.kind === 'c33-history-read').map(entry => entry.value as { activity?: unknown; project?: unknown; subject?: unknown; outcome?: unknown; revision?: unknown })
+    assert.equal(actualReads.length, 1)
+    assert.ok(typeof actualReads[0]?.activity === 'string' && actualReads[0].activity.length > 0)
+    assert.deepEqual({ project: actualReads[0]?.project, subject: actualReads[0]?.subject, outcome: actualReads[0]?.outcome, revision: actualReads[0]?.revision }, { project: 'P7', subject: 'local', outcome: 'found', revision: 5 })
+    complete = true
+  } finally {
+    if (desktop !== undefined) await desktop.close()
+    if (complete && desktopsClosed()) await rm(data, { recursive: true, force: true })
+    else process.stderr.write(`Retained C3 Electron TEST data: ${data}\n`)
+  }
+})

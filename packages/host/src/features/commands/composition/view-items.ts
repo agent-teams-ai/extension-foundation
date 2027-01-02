@@ -1,7 +1,10 @@
 import { Effect } from "effect"
+import { Type } from "typebox"
+import { Value } from "typebox/value"
+import { HostError } from "../contracts/host-error.ts"
+import type { AuthorizedItem, ResolvedSource, ViewOpen } from "../contracts/view.ts"
 import type { Subject } from "../../installations/contracts/subject.ts"
 import type { AreaState } from "../application/records/area-state.ts"
-import type { AuthorizedItem, ResolvedSource } from "../contracts/view.ts"
 import { resolveSource } from "../application/records/view-source.ts"
 import type { Wired } from "./wiring.ts"
 
@@ -34,4 +37,23 @@ export const viewItems = (wired: Wired, state: AreaState, place: string, by: Sub
   const position = new Map(layout.order.map((id, index) => [id, index]))
   return result.map((item, index) => ({ item, index })).toSorted((left, right) =>
     (position.get(left.item.id) ?? Number.MAX_SAFE_INTEGER) - (position.get(right.item.id) ?? Number.MAX_SAFE_INTEGER) || left.index - right.index).map(({ item }) => item)
+})
+
+const unavailable = () => new HostError("unavailable", undefined, "unavailable", "later")
+
+/** Resolve the actual installed contribution and its owner's place schema, never a renderer ID. */
+export const openView = (wired: Wired, state: AreaState, request: ViewOpen, by: Subject) => Effect.gen(function* () {
+  if (!request.current()) {return yield* Effect.fail(unavailable())}
+  const owners = state.active.flatMap(({ manifest }) => manifest.opens.places.filter(({ id }) => id === request.place))
+  const owner = owners.at(0)
+  if (owners.length !== 1 || owner === undefined || !Value.Check(Type.Unsafe(owner.input), request.input)) {return yield* Effect.fail(new HostError("bad-value"))}
+  const contributions = state.active.flatMap(({ manifest }) => manifest.contributes.filter(({ id }) => id === request.contribution))
+  const contribution = contributions.at(0)
+  if (contributions.length !== 1 || contribution?.action !== "add" || contribution.target !== request.place
+    || contribution.input !== undefined || (contribution.views?.length ?? 0) === 0
+    || !contribution.uses.some(({ id }) => id === request.target)) {return yield* Effect.fail(unavailable())}
+  const items = yield* viewItems(wired, state, request.place, by)
+  const matches = items.filter((item) => item.contribution === request.contribution && item.views.length > 0 && item.input === undefined)
+  if (matches.length !== 1 || !request.current()) {return yield* Effect.fail(unavailable())}
+  return matches.at(0)!
 })

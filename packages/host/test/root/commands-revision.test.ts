@@ -13,14 +13,15 @@ const provider = declareModule({
   implementationId: "extension-foundation/test/commands-provider/default",
   owner, provides: commandsDeclaration.provides, slots: [],
 })
-const legacy = defineContract<unknown>()({ id: "extension-foundation/host/commands", revision: 10 })
+const legacy10 = defineContract<unknown>()({ id: "extension-foundation/host/commands", revision: 10 })
+const legacy11 = defineContract<unknown>()({ id: "extension-foundation/host/commands", revision: 11 })
 
-const compile = (current: boolean) => {
+const compile = (revision: 10 | 11 | 12) => {
   const consumer = declareModule({
     moduleId: "extension-foundation/test/commands-consumer",
     implementationId: "extension-foundation/test/commands-consumer/default",
     owner, provides: [],
-    slots: [current ? CommandsContract.slot("commands", required()) : legacy.slot("commands", required())],
+    slots: [revision === 12 ? CommandsContract.slot("commands", required()) : (revision === 11 ? legacy11 : legacy10).slot("commands", required())],
   })
   const declarations = [provider, consumer]
   return compileComposition({
@@ -38,10 +39,12 @@ const compile = (current: boolean) => {
   })
 }
 
-test("Commands with guarded view results accepts revision 11 and refuses revision 10", async () => {
-  const current = await compile(true)
+test("Commands with guarded view results accepts revision 12 and refuses revisions 10 and 11", async () => {
+  const current = await compile(12)
   if (!current.ok) assert.fail(JSON.stringify(current.diagnostics))
-  const stale = await compile(false)
-  assert.equal(stale.ok, false)
-  assert.ok(stale.diagnostics.some(({ code }) => code === "binding.compatibility-mismatch"), JSON.stringify(stale.diagnostics))
+  for (const revision of [10, 11] as const) {
+    const stale = await compile(revision)
+    assert.equal(stale.ok, false)
+    assert.ok(stale.diagnostics.some(({ code }) => code === "binding.compatibility-mismatch"), JSON.stringify(stale.diagnostics))
+  }
 })
