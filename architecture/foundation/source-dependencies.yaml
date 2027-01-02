@@ -344,6 +344,7 @@ boundaries:
       - fixtures/notes/e2e/c33-renderer-setup.ts
       - fixtures/notes/e2e/combined-fixtures.test.ts
       - fixtures/notes/e2e/migration.test.ts
+      - fixtures/notes/e2e/migration-witness.test.ts
       - fixtures/notes/e2e/removal-recovery.test.ts
       - fixtures/notes/e2e/update-recovery.test.ts
       - fixtures/notes/e2e/application-transport.test.ts

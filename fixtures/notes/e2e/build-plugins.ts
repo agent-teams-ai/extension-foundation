@@ -169,6 +169,8 @@ export async function buildPlugins(work: string,
   const migrationFixtures: readonly Fixture[] = migration ? [
     { id: "ivy/counter", title: "Counter", view: false, sourceFolder: "ivy-counter-v1" },
     { id: "ivy/counter", title: "Counter", view: false, version: "2.0.0", sourceFolder: "ivy-counter-v2" },
+    { id: "ivy/ledger", title: "Ledger", view: false, sourceFolder: "ivy-ledger-v1" },
+    { id: "ivy/ledger", title: "Ledger", view: false, version: "2.0.0", sourceFolder: "ivy-ledger-v2" },
   ] : [];
   const copyFixtures: readonly Fixture[] = copyFixture ? [{ id: "dave/sender", title: "Sender copy", version: "3.0.0", view: false, addedOrdinaryState: true, versionedStatus: true, sourceFolder: "dave-sender-long" }] : [];
   const desktopFixtures: readonly Fixture[] = desktop ? [{ id: "hana/desk", title: "Desk", view: true },
