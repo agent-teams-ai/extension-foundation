@@ -300,7 +300,7 @@ test("a live connection never receives a held view result after revoke or disabl
           await new Promise<void>(resolve => { notify = resolve })
         }
       }
-      const connection = yield* connections.open("team", ann, text => { frames.push(JSON.parse(text)); notify() })
+      const connection = yield* connections.open({ area: "team", by: ann, send: text => { frames.push(JSON.parse(text)); notify() } })
       connection.receive(JSON.stringify({ kind: "hello", format: 1 }))
       yield* Effect.promise(() => waitFor(frame => frame.kind === "ready"))
       connection.receive(JSON.stringify({ kind: "watch", id: 1, topic: { part: "commands" } }))
@@ -442,14 +442,14 @@ test("app-opened views keep separate project authority through revoke and regran
     already.abort()
     const request = { place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId: "P7" },
       signal: already.signal, current: () => true, onRevoked: () => assert.fail("not opened") }
-    const refusedAborted = yield* Effect.flip(connections.open("team", ann, () => {}, { openInstance: request }))
+    const refusedAborted = yield* Effect.flip(connections.open({ area: "team", by: ann, send: () => {}, display: { openInstance: request } }))
     assert.ok(refusedAborted instanceof HostError)
     assert.equal(refusedAborted.code, "unavailable")
     const allowed = new AbortController()
-    const refusedInput = yield* Effect.flip(connections.open("team", ann, () => {}, { openInstance: { ...request, signal: allowed.signal, input: { projectId: 7 } } }))
+    const refusedInput = yield* Effect.flip(connections.open({ area: "team", by: ann, send: () => {}, display: { openInstance: { ...request, signal: allowed.signal, input: { projectId: 7 } } } }))
     assert.ok(refusedInput instanceof HostError)
     assert.equal(refusedInput.code, "bad-value")
-    const refusedTarget = yield* Effect.flip(connections.open("team", ann, () => {}, { openInstance: { ...request, signal: allowed.signal, target: "app/other/read" } }))
+    const refusedTarget = yield* Effect.flip(connections.open({ area: "team", by: ann, send: () => {}, display: { openInstance: { ...request, signal: allowed.signal, target: "app/other/read" } } }))
     assert.ok(refusedTarget instanceof HostError)
     assert.equal(refusedTarget.code, "unavailable")
     const connect = (projectId: string, signal: AbortSignal) => Effect.gen(function* () {
@@ -464,8 +464,9 @@ test("app-opened views keep separate project authority through revoke and regran
           await new Promise<void>(resolve => { notify = resolve })
         }
       }
-      const connection = yield* connections.open("team", ann, text => { frames.push(JSON.parse(text)); notify() }, {
-        openInstance: { place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId }, signal, current: () => !signal.aborted, onRevoked: () => { revoked += 1; privilegedCache = undefined } },
+      const connection = yield* connections.open({
+        area: "team", by: ann, send: text => { frames.push(JSON.parse(text)); notify() },
+        display: { openInstance: { place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId }, signal, current: () => !signal.aborted, onRevoked: () => { revoked += 1; privilegedCache = undefined } } },
       })
       connection.receive(JSON.stringify({ kind: "hello", format: 1 }))
       yield* Effect.promise(() => wait(frame => frame.kind === "ready"))
@@ -595,10 +596,14 @@ test("a held child call cannot deliver after its own close while its sibling sta
       yield* area.allow(nestedPlugin, [{ contribution: `${nestedPlugin}/panel`, target, object: "every", lasts: "always" }], ann)
       const signal = new AbortController()
       let owner: OpeningOwner | undefined
-      const connection = yield* connections.open("team", ann, () => {}, { openInstance: {
-        place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId: "P7" }, signal: signal.signal,
-        current: () => !signal.signal.aborted, onRevoked: () => {},
-      } }, (value) => { owner = value })
+      const connection = yield* connections.open({
+        area: "team", by: ann, send: () => {},
+        display: { openInstance: {
+          place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId: "P7" }, signal: signal.signal,
+          current: () => !signal.signal.aborted, onRevoked: () => {},
+        } },
+        owned: (value) => { owner = value },
+      })
       assert.ok(owner !== undefined)
       const child = yield* owner.openChild(nestedPlace, { entryId: "first" }, `${nestedPlugin}/panel`)
       const sibling = yield* owner.openChild(nestedPlace, { entryId: "second" }, `${nestedPlugin}/panel`)
@@ -633,10 +638,14 @@ test("a timed out child remains physically owned until its held call settles", {
       yield* area.allow(nestedPlugin, [{ contribution: `${nestedPlugin}/panel`, target, object: "every", lasts: "always" }], ann)
       const signal = new AbortController()
       let owner: OpeningOwner | undefined
-      const connection = yield* connections.open("team", ann, () => {}, { openInstance: {
-        place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId: "P7" }, signal: signal.signal,
-        current: () => !signal.signal.aborted, onRevoked: () => {},
-      } }, (value) => { owner = value })
+      const connection = yield* connections.open({
+        area: "team", by: ann, send: () => {},
+        display: { openInstance: {
+          place: boundPlace, contribution: `${plugin}/send`, target, input: { projectId: "P7" }, signal: signal.signal,
+          current: () => !signal.signal.aborted, onRevoked: () => {},
+        } },
+        owned: (value) => { owner = value },
+      })
       assert.ok(owner !== undefined)
       const child = yield* owner.openChild(nestedPlace, { entryId: "first" }, `${nestedPlugin}/panel`)
       const sibling = yield* owner.openChild(nestedPlace, { entryId: "second" }, `${nestedPlugin}/panel`)

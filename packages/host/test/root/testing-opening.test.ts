@@ -9,7 +9,7 @@ import type { AssetDelivery } from "../../src/features/connections/index.ts"
 test("trusted TEST display binds distinct native openings; page-shaped input cannot supply an observer", async () => {
   const values: OpeningOwner[] = []
   const granted: OpeningOwner[] = []
-  const connections = { open: (_area: string, _by: unknown, _send: unknown, _display: unknown, observe?: (owner: OpeningOwner) => void) => Effect.sync(() => {
+  const connections = { open: ({ owned: observe }: { readonly owned?: (owner: OpeningOwner) => void }) => Effect.sync(() => {
     const owner = { connectionOpen: () => true } as OpeningOwner
     granted.push(owner)
     observe?.(owner)

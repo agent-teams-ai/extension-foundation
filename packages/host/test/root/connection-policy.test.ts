@@ -9,7 +9,7 @@ test("the public area forwards only the application-supplied display policy to i
   const policies: (ConnectionDisplayPolicy | undefined)[] = []
   const page = areaConnection({ area: "notes", run: Effect.runPromise, connections: {
     close: () => Effect.void,
-    open: (area, by, _send, policy) => Effect.sync(() => {
+    open: ({ area, by, display: policy }) => Effect.sync(() => {
       assert.equal(area, "notes"); assert.deepEqual(by, { kind: "person", id: "local" })
       policies.push(policy)
       return { receive: () => {}, close: async () => {} }
