@@ -258,6 +258,7 @@ boundaries:
       - fixtures/notes/src/connection-output.ts
       - fixtures/notes/src/close-application.ts
       - fixtures/notes/src/page-data.ts
+      - fixtures/notes/src/entry-point.ts
       - fixtures/notes/src/profile.ts
       - fixtures/notes/src/db/entities.ts
       - fixtures/notes/src/db/secrets.ts
@@ -397,6 +398,7 @@ boundaries:
       - fixtures/notes/e2e/desktop.rollback.journey.ts
       - fixtures/notes/e2e/desktop.update.journey.ts
       - fixtures/notes/e2e/draft-memory.test.ts
+      - fixtures/notes/e2e/entry-point.test.ts
       - fixtures/notes/e2e/draft-save.test.ts
       - fixtures/notes/e2e/grants.ts
       - fixtures/notes/e2e/history-pages.test.ts
