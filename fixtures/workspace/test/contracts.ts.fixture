@@ -1,0 +1,25 @@
+import { createHash } from 'node:crypto'
+import { describeCapability } from '@extension-foundation/core'
+import { projects, issues, shapes } from '@notes/app-contract'
+import { createTask } from '@acme/projects-contract'
+import { readHistoryCapability, readHistoryInput } from '@test/projects-history-contract'
+import { Compile } from 'typebox/compile'
+import type { WorkspaceContracts } from './workspace/application-policy.ts'
+
+const hash = (value: string) => createHash('sha256').update(value).digest('hex')
+const readProject = describeCapability(projects.read, hash)
+const createIssue = describeCapability(issues.create, hash)
+const readHistory = describeCapability(readHistoryCapability, hash)
+const projectInput = Compile(shapes.projectsRead.input)
+const taskInput = Compile(shapes.issuesCreate.input)
+const historyInput = Compile(readHistoryInput)
+const projectKinds = new Set([readProject.object?.type, createIssue.object?.type, readHistory.object?.type])
+export const contracts: WorkspaceContracts = {
+  readProject, createTask: createIssue, readHistory,
+  permittedActions: [createTask.op], writeActions: [createTask.op, createIssue.id],
+  projectObject: object => projectKinds.has(object.type) && object.id.length === 1 ? object.id[0] : undefined,
+  projectInput: value => { if (!projectInput.Check(value)) throw new TypeError('invalid project input'); return value.id },
+  taskInput: value => { if (!taskInput.Check(value)) throw new TypeError('invalid task input'); return value },
+  historyInput: value => { if (!historyInput.Check(value)) throw new TypeError('invalid history input'); return value.projectId },
+  historyForbidden: () => ({ kind: 'rejected', reason: 'forbidden' }),
+}

@@ -1,0 +1,10 @@
+packages: []
+ignorePnpmfile: true
+engineStrict: true
+strictPeerDependencies: true
+minimumReleaseAge: 0
+overrides:
+  '@extension-foundation/core': file:../input/ef-core.tgz
+  '@get-modular/assembly': file:../input/gm-node-assembly.tgz
+  '@get-modular/core': file:../input/gm-node-core.tgz
+  '@get-modular/resources': file:../input/gm-node-resources.tgz

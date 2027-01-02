@@ -1,0 +1,55 @@
+/** Synthetic Workspace composition only. Subject, project access, Area lookup
+ * and the explicit opening binding stay product-owned; child opening and its
+ * Host/testing driver come from the shared browser bridge. */
+import type { Host, AssetDelivery, Subject, ClaimFacet, ConnectionDisplayPolicy } from '@extension-foundation/host'
+import type { OpeningOwner, withTestOpening } from '@extension-foundation/host/testing'
+import type { WorkspaceData } from './workspace/application-data.ts'
+import { contracts } from './contracts.ts'
+
+type ChildAssets = Omit<ClaimFacet, 'issue'> & { issue(view: number, part: 'web' | 'style'): ReturnType<ClaimFacet['issue']> }
+interface Child {
+  readonly presentation: unknown
+  readonly input: unknown
+  readonly current: () => boolean
+  readonly signal: AbortSignal
+  readonly close: () => Promise<void>
+  readonly assets: ChildAssets
+}
+/** Shared child-opening driver resolved from this application's own copies. */
+export interface WorkspaceChildDriver {
+  readonly withOpening: typeof withTestOpening
+  readonly runChild: (effect: ReturnType<OpeningOwner['openChild']>) => Promise<Child>
+}
+
+/** TEST composition for one already-owned Workspace Area; caller closes transport first. */
+export async function workspaceP42Binding(options: {
+  readonly host: Pick<Host, 'area'>
+  readonly areaId: string
+  readonly subject: Subject
+  readonly projectId: string
+  readonly data: WorkspaceData
+  readonly assets: (subject: Subject) => Pick<AssetDelivery, 'acquire' | 'onRetired'>
+  readonly driver: WorkspaceChildDriver
+}) {
+  const { host, areaId, projectId, data } = options
+  const subject = Object.freeze({ ...options.subject })
+  if (subject.kind !== 'person') throw new Error('workspace-p42-person-required')
+  const token = await data.projectAccess(areaId, subject.id, projectId)
+  if (token === undefined) throw new Error('workspace-p42-access-refused')
+  const controller = new AbortController()
+  const current = () => !controller.signal.aborted && data.current(areaId, subject.id, projectId, token)
+  if (!current()) throw new Error('workspace-p42-access-expired')
+  // Resolve the Area from the same trusted owner and identifier checked above.
+  const area = await host.area(areaId)
+  if (!current()) throw new Error('workspace-p42-access-expired')
+  const opening: NonNullable<ConnectionDisplayPolicy['openInstance']> = { place: 'acme/projects/tabs', contribution: 'bob/history/tab',
+    target: contracts.readHistory.id, input: { projectId }, signal: controller.signal, current, onRevoked: () => {} }
+  return Object.freeze({
+    area, actors: [subject], withOpening: options.driver.withOpening, runChild: options.driver.runChild,
+    display: { openInstance: opening },
+    assets: options.assets,
+    limits: { maxConnections: 2, maxIncomingBytes: 1024 * 1024, maxQueuedMessages: 16,
+      maxQueuedBytes: 2 * 1024 * 1024, maxOutgoingBytes: 2 * 1024 * 1024, maxScriptBytes: 4 * 1024 * 1024 },
+    close: () => { controller.abort() },
+  })
+}

@@ -1,0 +1,57 @@
+/** Synthetic Notes composition only. Place this next to src/application.ts so
+ * import.meta.resolve follows the same package lookup as that Area importer.
+ * Child opening and its Host/testing driver come from the shared browser bridge. */
+import { createHash } from 'node:crypto'
+import { describeCapability } from '@extension-foundation/core'
+import { projectTabs } from '@acme/projects-contract'
+import { readHistoryCapability } from '@test/projects-history-contract'
+import type { Area, AssetDelivery, ClaimFacet, ConnectionDisplayPolicy, Subject } from '@extension-foundation/host'
+import type { OpeningOwner, withTestOpening } from '@extension-foundation/host/testing'
+
+type Opening = NonNullable<ConnectionDisplayPolicy['openInstance']>
+type ChildAssets = Omit<ClaimFacet, 'issue'> & { issue(view: number, part: 'web' | 'style'): ReturnType<ClaimFacet['issue']> }
+interface Child {
+  readonly presentation: unknown
+  readonly input: unknown
+  readonly current: () => boolean
+  readonly signal: AbortSignal
+  readonly close: () => Promise<void>
+  readonly assets: ChildAssets
+}
+type Custody = Pick<AssetDelivery, 'acquire' | 'onRetired'>
+const bad = () => new Error('p42-notes-binding-unavailable')
+const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object'
+
+/** Shared child-opening driver resolved from this application's own copies. */
+export interface NotesChildDriver {
+  readonly withOpening: typeof withTestOpening
+  readonly runChild: (effect: ReturnType<OpeningOwner['openChild']>) => Promise<Child>
+}
+
+/** The caller owns the Area, opening and asset custody before and after this
+ * call. Nothing here opens a Host or accepts browser-selected identity. */
+export async function notesP42Binding(input: {
+  readonly area: Pick<Area, 'connect'>
+  readonly opening: Opening
+  readonly assets: (subject: Subject) => Custody
+  readonly sessions: 1 | 2 | 3
+  readonly driver: NotesChildDriver
+}) {
+  const person = Object.freeze({ kind: 'person', id: 'local' } as const)
+  const area = input.area, assets = input.assets, sessions = input.sessions
+  const { place, contribution, target, signal, current, onRevoked } = input.opening
+  const expectedTarget = describeCapability(readHistoryCapability, bytes => createHash('sha256').update(bytes).digest('hex')).id
+  const openingInput = input.opening.input
+  if (place !== projectTabs.link({ projectId: 'P7' }).target || contribution !== 'bob/history/tab' ||
+      target !== expectedTarget || !object(openingInput) || Array.isArray(openingInput) ||
+      Reflect.ownKeys(openingInput).length !== 1 || Object.getOwnPropertyDescriptor(openingInput, 'projectId')?.value !== 'P7' ||
+      signal.aborted || !current() || ![1, 2, 3].includes(sessions)) throw bad()
+  const opening = Object.freeze({ place, contribution, target, input: Object.freeze({ projectId: 'P7' }), signal, current, onRevoked })
+  if (signal.aborted || !current()) throw bad()
+  return Object.freeze({
+    area, actors: Array.from({ length: sessions }, () => person),
+    display: { openInstance: opening }, assets, withOpening: input.driver.withOpening, runChild: input.driver.runChild,
+    limits: { maxConnections: sessions, maxIncomingBytes: 1048576, maxQueuedMessages: 16,
+      maxQueuedBytes: 2097152, maxOutgoingBytes: 1048576, maxScriptBytes: 16777216 },
+  })
+}

@@ -1,0 +1,41 @@
+{
+  "classification": "synthetic-test-only",
+  "archives": {
+    "A.tgz": "d2528b4e9d5cac81884a1297f5bcccd43f1b8a6cbf67f9a85bb4475728224957",
+    "B.tgz": "c377dd49d6a0a5950b6c7f9f01649c7c80800a553e2988e9cbf58e1fb19bf25e",
+    "ef-host.tgz": "d44a0815664d570cf12f46d0426e7005e68c269fc94655f79a9ded63ca1abaa0",
+    "ef-core.tgz": "a99fbe08eeb56fd74955dd6f4d5a7308173f94b0b7d5ca4f18485128bf9f7114",
+    "acme-sdk.tgz": "c8b21def12ffbf462952425e823dbca9775fadc4d1dd65a1de12df9c72197807",
+    "notes-sdk.tgz": "00b086f9e67fb6091048d9daa89a3027f623466d30c49e4501551030cea0afff",
+    "history-sdk.tgz": "ca55159b573494597bd591575fcab2369de8758426d149630849da0c9db2c9f2",
+    "gm-node-core.tgz": "28af90220718db68f400362dfb081302631803ea37401ebf0c8e1d61326ff63f",
+    "gm-node-assembly.tgz": "bd57876e0db36776306764bad83717f615f0c1d2ac81ac6f8c3c1a008f228ede",
+    "gm-node-resources.tgz": "aab43a315247050ac2315913bdbcbce6304196265b940d367d86042810266a7b",
+    "acme.plugin.tgz": "0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453",
+    "bob.plugin.tgz": "d808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750",
+    "fixture.json": "80162c7428b5991eefc41158bc17a7571a79c576d1a6c6e32c442b217dbdf3e7"
+  },
+  "prepared": {
+    "join-publication.test.ts": "01cef31e43e8d7835b9c758ae02e7f7928930481befe820945f966ec80314eb2",
+    "pnpm-lock.yaml": "8834228d38e18557f10e7c88190ce2cff93e8871c90cf2fef0258722bad5d2f8",
+    "workspace/plugin-storage.ts": "aba5c4714828dbb48bc5bb6bdc4313bd07059212f9ae4760abd3da15cd857392",
+    "workspace/application.ts": "fa7fa6d837603ef21fcbf5eb37ea349422ea507022ec2da9b94b93417d056ef4",
+    "workspace/application-data.ts": "f5aebae5a28728934b1edbd1f9e4f2ae04333a1a599b94a7b1d32c5a612c8b1e",
+    "workspace/application-policy.ts": "c3aca6393f388d3e18df476fae239a3cc806478427d76fb67162d748798bab7c",
+    "workspace/verified-loader.ts": "95dc18251d64b901a957fe648409e9e393aff42d0b4d3806ab8c2841d926ab46",
+    "contracts.ts": "81255e7fc109cab36f722b18d63a6be0c1e7a6ccd507da1e8429289ad40e2555"
+  },
+  "provenance": {
+    "kind": "derived-test-archives",
+    "parent": "acme/projects 1.0.0 P3.1 archive, sha256:0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453",
+    "recipeSha256": "2e8fd9e6a540e5604eebd5dddc2988391aa1ba0ae0d167e0cb48a70a8bd4172c",
+    "description": "Private retained A/B are deterministic derived TEST archives; they change the first handler title and add the Overview capability use, and B changes version. Supply exact bytes, never fetch or repack during this test."
+  },
+  "preparation": {
+    "scope": "fresh synthetic TEST; private input directory, explicit existing p43 prepare and separate original publication case; no download or archive reconstruction",
+    "prepare": "P43_PREPARE_PUBLICATION=1 sh fixtures/workspace/test/p43-prepare.sh",
+    "run": "EF_WORKSPACE_JOIN_CASE=publication EF_C33_INPUT=\"$P43_PARENT/input\" EF_WORKSPACE_JOIN_APP=\"$P43_PARENT/workspace-app\" EF_PROJECT_POSTGRES_BIN=/absolute/verified-pg-bin EF_WORKSPACE_JOIN_LOG=/absolute/private/new-log node tests/qualification/artifact/workspace-installed-join.ts",
+    "runtime": "Node 26.12.1, pnpm 11.20.0, Linux x86_64; prepare requirements and exact GM source are in the existing P4.3 fixture route. This is not a default CI check.",
+    "environment": "export P43_PARENT=/absolute/private-parent P43_GM=/absolute/pinned-gm"
+  }
+}
