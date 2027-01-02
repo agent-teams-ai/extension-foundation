@@ -317,6 +317,7 @@ boundaries:
       - fixtures/notes/e2e/node-scope.types.ts
       - fixtures/notes/e2e/package-reader-fixtures.ts
       - fixtures/notes/e2e/package-readers.test.ts
+      - fixtures/notes/e2e/p42-shared-runner/p42-verified-loader.mjs
       - fixtures/notes/e2e/permissions.test.ts
       - fixtures/notes/e2e/process.ts
       - fixtures/notes/e2e/profile.test.ts
@@ -2445,6 +2446,7 @@ boundaries:
       - packages/host/src/features/commands/composition/commands.group.ts
       - packages/host/src/features/commands/composition/commands.module.ts
       - packages/host/src/features/commands/domain/operation.ts
+      - packages/host/src/features/commands/domain/missing.ts
       - packages/host/src/features/commands/application/use-cases/read-operation.ts
       - packages/host/src/features/commands/application/records/reviews.ts
       - packages/host/src/features/commands/application/use-cases/reject-install.ts
