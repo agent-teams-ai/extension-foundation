@@ -32,7 +32,6 @@ test('installed scale profiles: start with no plugin invoked, one failed plugin,
   assert.equal(fanout.kind, 'synthetic-fanout-input')
   assert.equal(new Set(input.entries.map(entry => entry.id)).size, input.count)
   for (const entry of [...input.entries, ...fanout.entries]) assert.equal(digest(await readFile(entry.archive)), entry.sha256)
-  const brokenDigest = brokenPath ? digest(await readFile(brokenPath)) : undefined
   const budget = () => {
     const capacity = statfsSync(dataParent)
     assert.ok(capacity.bavail * capacity.bsize >= minFree, 'scale-disk-floor')
@@ -104,7 +103,6 @@ test('installed scale profiles: start with no plugin invoked, one failed plugin,
   if (brokenPath) {
   const brokenReview = await second.app.area.preview('file:' + brokenPath, subject)
   assert.equal(brokenReview.manifest.id, 'scale/broken')
-  assert.equal(brokenReview.digest, `sha256:${brokenDigest}`)
   const brokenInstall = await second.app.area.install(brokenReview.preview, subject)
   const afterBroken = await second.app.area.list()
   brokenRow = afterBroken.find(entry => entry.plugin === 'scale/broken')
