@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@extension-foundation/core",
-  "packageVersion": "0.3.0",
+  "packageVersion": "0.4.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
@@ -3109,6 +3109,20 @@
           "signature": "export interface ThemeSource"
         },
         {
+          "canonicalReference": "@extension-foundation/core!Ui#content:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "readonly content?: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ui#open:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "open<I>(place: Place<I, {\n    readonly title: string;\n}>, options: UiOpen<I>): UiOpened;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!Ui#overlay:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/core!Ui:interface",
@@ -3151,6 +3165,55 @@
           "signature": "export interface Ui"
         },
         {
+          "canonicalReference": "@extension-foundation/core!UiOpen#as:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly as: \"window\" | \"menu\" | \"panel\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: I;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#near:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly near?: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UiOpen<I>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened#close:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpened:interface",
+          "parentKind": "Interface",
+          "signature": "readonly close: () => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened#closed:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpened:interface",
+          "parentKind": "Interface",
+          "signature": "readonly closed: Promise<void>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UiOpened"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!Unlimited#io:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/core!Unlimited:interface",
@@ -3184,6 +3247,34 @@
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export interface Unlimited<P extends string, N extends string, I, O>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UnmetNeed#id:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UnmetNeed:interface",
+          "parentKind": "Interface",
+          "signature": "readonly id: string;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UnmetNeed#optional:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UnmetNeed:interface",
+          "parentKind": "Interface",
+          "signature": "readonly optional: boolean;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UnmetNeed#reason:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UnmetNeed:interface",
+          "parentKind": "Interface",
+          "signature": "readonly reason: \"absent\" | \"incompatible\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UnmetNeed:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UnmetNeed"
         },
         {
           "canonicalReference": "@extension-foundation/core!UseOptions#optional:member",
@@ -3331,6 +3422,13 @@
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export declare function compareSchemas(before: JsonSchema, after: JsonSchema): {\n    readonly input: Change;\n    readonly output: Change;\n};"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!contractMiss:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function contractMiss(declared: string | undefined, offered: string | undefined): UnmetNeed[\"reason\"] | undefined;"
         },
         {
           "canonicalReference": "@extension-foundation/core!contributionLimits:var",
@@ -3774,11 +3872,25 @@
           "signature": "export declare const tab: Kind<{\n    title: string;\n    icon?: string;\n}>;"
         },
         {
+          "canonicalReference": "@extension-foundation/core!unmetNeeds:function(1)",
+          "kind": "Function",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare function unmetNeeds(manifest: Manifest, uses: readonly NeedUse[], offered: ReadonlyMap<string, string>): readonly UnmetNeed[];"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!widget:var",
           "kind": "Variable",
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export declare const widget: Kind<{\n    title: string;\n}>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!windowKind:var",
+          "kind": "Variable",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export declare const windowKind: Kind<{\n    title: string;\n}>;"
         },
         {
           "canonicalReference": "@extension-foundation/core!withoutTexts:function(1)",
@@ -4724,6 +4836,20 @@
           "signature": "export interface ThemeSource"
         },
         {
+          "canonicalReference": "@extension-foundation/core!Ui#content:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "readonly content?: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ui#open:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "open<I>(place: Place<I, {\n    readonly title: string;\n}>, options: UiOpen<I>): UiOpened;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!Ui#overlay:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/core!Ui:interface",
@@ -4764,6 +4890,55 @@
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export interface Ui"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#as:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly as: \"window\" | \"menu\" | \"panel\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: I;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#near:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly near?: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UiOpen<I>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened#close:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpened:interface",
+          "parentKind": "Interface",
+          "signature": "readonly close: () => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened#closed:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpened:interface",
+          "parentKind": "Interface",
+          "signature": "readonly closed: Promise<void>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UiOpened"
         },
         {
           "canonicalReference": "@extension-foundation/core!Uses:type",
@@ -6311,6 +6486,20 @@
           "signature": "export interface TypedEdit extends EditControls"
         },
         {
+          "canonicalReference": "@extension-foundation/core!Ui#content:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "readonly content?: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ui#open:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "open<I>(place: Place<I, {\n    readonly title: string;\n}>, options: UiOpen<I>): UiOpened;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!Ui#overlay:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/core!Ui:interface",
@@ -6351,6 +6540,55 @@
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export interface Ui"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#as:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly as: \"window\" | \"menu\" | \"panel\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: I;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#near:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly near?: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UiOpen<I>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened#close:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpened:interface",
+          "parentKind": "Interface",
+          "signature": "readonly close: () => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened#closed:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpened:interface",
+          "parentKind": "Interface",
+          "signature": "readonly closed: Promise<void>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UiOpened"
         },
         {
           "canonicalReference": "@extension-foundation/core!Uses:type",
@@ -7982,6 +8220,20 @@
           "signature": "export interface TypedEdit extends EditControls"
         },
         {
+          "canonicalReference": "@extension-foundation/core!Ui#content:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "readonly content?: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!Ui#open:member(1)",
+          "kind": "MethodSignature",
+          "parentReference": "@extension-foundation/core!Ui:interface",
+          "parentKind": "Interface",
+          "signature": "open<I>(place: Place<I, {\n    readonly title: string;\n}>, options: UiOpen<I>): UiOpened;"
+        },
+        {
           "canonicalReference": "@extension-foundation/core!Ui#overlay:member",
           "kind": "PropertySignature",
           "parentReference": "@extension-foundation/core!Ui:interface",
@@ -8022,6 +8274,55 @@
           "parentReference": "@extension-foundation/core!",
           "parentKind": "EntryPoint",
           "signature": "export interface Ui"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#as:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly as: \"window\" | \"menu\" | \"panel\";"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#input:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly input: I;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen#near:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpen:interface",
+          "parentKind": "Interface",
+          "signature": "readonly near?: PageElement;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpen:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UiOpen<I>"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened#close:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpened:interface",
+          "parentKind": "Interface",
+          "signature": "readonly close: () => void;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened#closed:member",
+          "kind": "PropertySignature",
+          "parentReference": "@extension-foundation/core!UiOpened:interface",
+          "parentKind": "Interface",
+          "signature": "readonly closed: Promise<void>;"
+        },
+        {
+          "canonicalReference": "@extension-foundation/core!UiOpened:interface",
+          "kind": "Interface",
+          "parentReference": "@extension-foundation/core!",
+          "parentKind": "EntryPoint",
+          "signature": "export interface UiOpened"
         },
         {
           "canonicalReference": "@extension-foundation/core!Uses:type",
