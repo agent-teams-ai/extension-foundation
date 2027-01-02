@@ -1,0 +1,24 @@
+{
+  "name": "p43-browser-dev-runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.20.0",
+  "dependencies": {
+    "@acme/projects-contract": "file:../input/acme-sdk.tgz",
+    "@extension-foundation/core": "file:../input/ef-core.tgz",
+    "@extension-foundation/host": "file:../input/ef-host.tgz",
+    "@get-modular/assembly": "file:../input/gm-node-assembly.tgz",
+    "@get-modular/core": "file:../input/gm-node-core.tgz",
+    "@get-modular/resources": "file:../input/gm-node-resources.tgz",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typebox": "1.4.12",
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "24.13.3",
+    "esbuild": "0.28.2",
+    "playwright": "1.65.1"
+  }
+}

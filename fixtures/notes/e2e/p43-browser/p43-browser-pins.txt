@@ -1,0 +1,16 @@
+8ba55ff1541e2807794bc6fc102dfcba139700621ffec31e18ea421b07feec6a  fixtures/notes/e2e/p42-shared-runner/p42-app-bridge.mjs
+b991fe3916fb88df6f53a4d18c1134b8dd1984f6821bd70bf9458634a7744891  fixtures/notes/e2e/p43-browser/p43-notes-owner.ts.template
+e13af3475e943a92c8b93cddb2a029665666b20fb1b99cc547d57bd769d64272  fixtures/notes/e2e/p43-browser/notes-p42-binding.ts.template
+14290b93d98344a5213d28ca7d70946c14a98527550e605bcbc6e56d42420119  fixtures/notes/e2e/p43-browser/notes-p42-browser.ts.template
+fa43e3437d6c1a6e39b208282f2cb6ff451eed56fc623119014b861a8a5cae05  fixtures/notes/e2e/p43-browser/p43-browser.mjs.template
+60d7bd0000d462e6c0726eddc98d3243468c1e344cc28778deeaafab3b2aa59f  fixtures/notes/e2e/p43-browser/p42-browser-package.json.template
+d45015dfde43b4dd861dcec2de642466752963f6a54fa398ff2ccd6b6ee512d2  fixtures/notes/e2e/p43-browser/p42-browser-pnpm-workspace.yaml
+f572ac0ca9d7d7f95dda69fdbadd148b64afea87f3468d25d9f9901e48189c07  fixtures/notes/e2e/p43-browser/p42-browser-pnpm-lock.yaml
+5808fcb76f5ed3611c93b7e826688666af377e8f5fc847f54166018f782e5d4d  fixtures/workspace/test/p43-browser/p42-workspace-binding.ts.template
+fdfcc9ce828789b0aa96ed5fd87459c534caa92005d7bfa56f9f0c69f7c3eebd  fixtures/workspace/test/p43-browser/p42-workspace-runtime.ts.template
+1e79f5071df399fe3971191c271a9dc5e86d2566205f63ec9b16c043148907bc  fixtures/workspace/test/p43-browser/paired-child-browser.ts.fixture
+443efba29b86fafc5350bce280a851ab377548c20aa86953dafbe5e35cd70379  fixtures/workspace/test/p43-browser/p43-supervisor-browser.mjs.template
+dc67978a8081404d3504aadea76f7793687f9bc1e952e35208c62d971d3b2164  fixtures/notes/e2e/asset-owner.ts
+310849a4cd9017a39216c788b9b162f4cac7f7524d1a4bff3e0e64aa1b8a3a87  fixtures/notes/desktop/components.tsx
+f1143cedc4993fce61ecc523a8c55611939a45151386fcb49b055f1de5a335e0  fixtures/notes/e2e/desktop-i8b-transport.ts
+02bdfdfe962f314daa38b44df4d70a944a8f4cf82dabb14ec669a7fb6c2d61b2  fixtures/notes/e2e/desktop-w1-verified-loader.ts
