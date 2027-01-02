@@ -47,18 +47,22 @@ The templates changed with this recipe (the `author.mjs` and `host.test.mjs` pin
 
 `author-fanout.mjs` builds those inputs: a shared contract package (`@scale/fanout-contract` written into the author installation's `node_modules`), the target `scale/fanout-target` 1.0.0 and 2.0.0 whose operation `scale/fanout-target/ping` allows `handle` and `check`, and 100 dependants `scale/fanout-d000…d099` that import the contract and declare `fanPing.check('rule', …)`. It is run with `EF_FANOUT_AUTHOR`, `EF_FANOUT_OUTPUT` and `EF_FANOUT_DEPENDANTS=100`.
 
-The failed-plugin row is **not** reachable through an archive: the Kit packer refuses a plugin module that throws when imported (`the process ended with 1`, `make importing plugin.ts, contract.ts and state.ts work without doing anything`), and the Host's other start failure paths were not exercised by an accepted package. `profiles.test.mjs` records that profile as `pending` and accepts an optional `EF_BROKEN_ARCHIVE` for a later fixture.
+The failed-plugin archive is `scale/broken` from `author-fanout.mjs` with `EF_FANOUT_BROKEN=1`: a plugin whose `host/schedule` contribution declares `every: '0m'`. Kit accepts that interval (`${number}m`), and the Host's own interval reader needs a non-zero count, so `install` is `selected` and the Host marks the row `failed` (the plugin module itself imports cleanly — an import-throwing module is refused by the Kit packer). `profiles.test.mjs` takes it through `EF_BROKEN_ARCHIVE` and requires the other 1,000 to stay `running` and answer a call.
 
-One retained Node 26.12.1 run passed 1/1 on the published 0.3.0 Host and Core (`a9b6ca3d…`/`3e29fae4…`, Notes app lock `a8b4728f…`, 1,000-package manifest `220860e3…`, fanout manifest `730a193e…`), log `ce6a47a0…`:
+One retained Node 26.12.1 run passed 1/1 on the published 0.3.0 Host and Core (`a9b6ca3d…`/`3e29fae4…`, Notes app lock `a8b4728f…`, 1,000-package manifest `220860e3…`, fanout manifest `730a193e…`), log `e37db3cb…`:
 
 | Measure | Observed | Budget |
 | --- | ---: | ---: |
-| empty-app open / list baseline | 98.0 ms / 0.6 ms | — |
-| re-open with the 1,000 installed (no plugin invoked) | 1,504.3 ms open, +271.8 ms list | — |
-| added start time | 1,406.3 ms | 2 s ✔ |
-| added memory after that start | 2,998,140 KiB ≈ 2.86 GiB | 150 MB (no plugin running) — the 1,000 plugins were running |
-| preview of the target update | 630.3 ms | 1 s ✔ |
-| update of the target, 100 dependants re-admitted | 2,829.3 ms | 1 s — over budget with 100 dependants |
+| empty-app open / list baseline | 76.1 ms / 0.6 ms | — |
+| re-open with the 1,000 installed (no plugin invoked) | 1,458.9 ms open, +271.5 ms list | — |
+| added start time | 1,382.9 ms | 2 s ✔ |
+| added memory after that start | 2,679,444 KiB ≈ 2.56 GiB | 150 MB (no plugin running) — the 1,000 plugins were running |
+| one failed plugin | `install` `selected`, row `scale/broken` `failed` (`because.reason` `failed`), 1,000 others `running` and a call answered | other 999 work ✔ |
+| preview of the target update | 676.2 ms | 1 s ✔ |
+| update of the target, 100 dependants re-admitted | 2,783.2 ms | 1 s — recorded finding, budget not tuned |
 | dependants running after the update | 100/100 (`checks` 0 → 2) | — |
 | `relations().impact('scale/fanout-target')` | 0 items (check dependants are not reported as "who stops") | — |
-| one failed plugin | pending (no accepted archive) | other 999 work |
+
+An earlier run of the same fixture without the failed-plugin archive is kept as `ce6a47a0…`: added start 1,406.3 ms, added memory 2.86 GiB, preview 630.3 ms, update 2,829.3 ms.
+
+A 1,000-install run on the same published 0.3.0 bytes also passed 1/1 (log `b7ab6ab0…`): 1,000 installed and `running`, 200 connected, 50 scheduled, 50 active, first place message 29,401 B, place ready list median 0.302 ms (worst 0.430), call 3.202 ms, `disable` median 872.0 ms (worst 1,152.8), `enable` median 722.3 ms (worst 1,099.7), added RSS 3,032,044 KiB at measurement / 3,139,884 KiB at close. A browser page render of the installed place is still pending: the fixture has no page harness (the W1 browser page fixture is tied to one plugin view, not to the `host/commands` place).
