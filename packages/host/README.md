@@ -1,15 +1,17 @@
 # @extension-foundation/host
 
-The private shared plugin Host of [ADR-0024](../../docs/decisions/0024-shared-plugin-host-and-six-actions.md).
+The shared plugin Host of [ADR-0024](../../docs/decisions/0024-shared-plugin-host-and-six-actions.md).
 The Host composes its features through Get Modular's native Effect adapter. Applications provide
 storage, files, capabilities, rights, history and secrets; the Host owns installation and execution.
 Live replacement remains unavailable until the running adapter and its consuming profile qualify it.
+The package is published as an intermediate `0.x` library under
+[ADR-0033](../../docs/decisions/0033-intermediate-public-release-of-host-and-kit.md); it is not
+admitted into a production application.
 
 `openHost` builds the shared Get Modular and native Effect graph. An application
 supplies storage, plugin files, capabilities, rights, history and secrets; `oneOwner`
 is the ready rights adapter for a personal application. Public Host and Area methods
-return Promises. Feature ports use native Effect scopes internally. The package is
-private and has not been published or admitted into a production application.
+return Promises. Feature ports use native Effect scopes internally.
 
 The `./testing` entry exports the memory storage, history and secret adapters and
 the existing adapter conformance checks.

@@ -1,5 +1,11 @@
 # @extension-foundation/node-catalog
 
+## 0.3.0
+
+### Patch Changes
+
+- @extension-foundation/catalog@0.3.0
+
 ## 0.1.0
 
 ### Minor Changes

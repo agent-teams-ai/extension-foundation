@@ -126,8 +126,8 @@ test("5: an extra or missing package compared with the catalog is refused", asyn
   await archives(join(base, "missing"), join(base, "work"), { only: names.slice(1) });
   await assert.rejects(buildManifest(join(base, "missing"), source, fake), /core/u);
   await archives(join(base, "extra"), join(base, "work"));
-  await writeFile(join(base, "extra", "extension-foundation-host-0.3.0.tgz"), "x");
-  await assert.rejects(buildManifest(join(base, "extra"), source, fake), /extension-foundation-host/u);
+  await writeFile(join(base, "extra", "extension-foundation-other-0.3.0.tgz"), "x");
+  await assert.rejects(buildManifest(join(base, "extra"), source, fake), /extension-foundation-other/u);
 });
 
 test("6: a private package or a workspace range is refused", async context => {
@@ -207,9 +207,10 @@ test("10: publishing rights and release rights never meet, and release jobs run 
   assert.doesNotMatch(await readFile(new URL(".github/workflows/npm-release.yml", root), "utf8"), /--clobber|Releases are paused/u);
 });
 
-test("11: an unreleased package is neither packed nor listed", () => {
+test("11: the published platform Host and Kit are packed and listed with the five libraries", () => {
   const ids = releasedPackages(root).map(entry => entry.packageId);
-  assert.ok(ids.length === 5 && !ids.includes("extension.host") && !ids.includes("extension.kit"));
+  assert.deepEqual(ids.sort(), ["extension.artifact-planner", "extension.catalog", "extension.core",
+    "extension.host", "extension.kit", "extension.node-artifact", "extension.node-catalog"]);
 });
 
 test("12: release.json passes the manifest check of the shared publisher", async context => {

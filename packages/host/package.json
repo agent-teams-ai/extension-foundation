@@ -1,8 +1,7 @@
 {
   "name": "@extension-foundation/host",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Ports of the shared plugin Host: installations, plugin instances, calls, actions and access.",
-  "private": true,
   "license": "Apache-2.0",
   "repository": {
     "type": "git",

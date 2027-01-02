@@ -22,9 +22,11 @@ code_anchors:
 ## Purpose
 
 [ADR-0020](../decisions/0020-public-npm-releases-of-the-five-ordinary-libraries.md)
-publishes five ordinary libraries to public npm. This page is the permanent
-guide for using and releasing them: install, update, migrate, the verified
-compatible set and the maintainer runbook.
+publishes five ordinary libraries to public npm and
+[ADR-0033](../decisions/0033-intermediate-public-release-of-host-and-kit.md) adds
+the shared plugin Host and the author Kit in the intermediate `0.3.0` release.
+This page is the permanent guide for using and releasing them: install, update,
+migrate, the verified compatible set and the maintainer runbook.
 
 | Package | Use it for | Guide |
 | --- | --- | --- |
@@ -33,13 +35,18 @@ compatible set and the maintainer runbook.
 | `@extension-foundation/catalog` | Portable catalog routing, candidate windows and release selection | [catalog](../../packages/catalog/README.md) |
 | `@extension-foundation/node-catalog` | Strict TUF catalog reads for Node | [node-catalog](../../packages/node-catalog/README.md) |
 | `@extension-foundation/artifact-planner` | Exact dependency plans through the bundled WebAssembly solver | [artifact-planner](../../packages/artifact-planner/README.md) |
+| `@extension-foundation/host` | Shared plugin Host: installations, calls, actions, access | [host](../../packages/host/README.md) |
+| `@extension-foundation/kit` | Author kit: create, check, pack and try a plugin | [kit](../../packages/kit/README.md) |
 
 ## Boundaries
 
 These are ordinary libraries on `0.x`. They are not a public plugin SPI, a
 production extension Host, product authorization or containment. The Host keeps
 admission, effect authority, state, process lifetime and recovery. Stable
-contracts and `1.0` need a later decision.
+contracts and `1.0` need a later decision. The Host and Kit are published as an
+intermediate release ([ADR-0033](../decisions/0033-intermediate-public-release-of-host-and-kit.md))
+so a consumer project can install and use plugins; the fixture qualification of
+ADR-0028 continues as evidence, not as a publication gate.
 
 ## Install
 
@@ -49,7 +56,12 @@ version saved in your manifest:
 ```sh
 npm install --save-exact @extension-foundation/core
 pnpm add --save-exact @extension-foundation/catalog @extension-foundation/node-catalog
+npm install --save-exact @extension-foundation/core@0.3.0 @extension-foundation/host@0.3.0
+npm install --save-dev --save-exact @extension-foundation/kit@0.3.0
 ```
+
+[The consumer project guide](consumer-project.md) shows the whole flow from an empty
+project to a packed plugin tried in a disposable Host.
 
 `node-catalog` depends on the `catalog` version released with it, so install
 and update them together.
@@ -67,14 +79,17 @@ Pin exact versions: on `0.x` a minor release may break the API.
 
 ## Verified compatible set
 
-The rows below describe the current release cohort. The archives were admitted
-from the [package run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51722922231)
+The table below is the last verified cohort, published as `0.2.0` and `0.1.0`.
+Its archives were admitted from the
+[package run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51722922231)
 of version commit `7fbf60c1`, rebuilt byte for byte by the
 [package run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51730168549)
 of release commit `d05149a0`, published by the
 [release run](https://github.com/agent-teams-ai/extension-foundation/actions/runs/51733552474)
-and verified by a clean registry install. Other profiles are not verified, even
-inside the declared engine range.
+and verified by a clean registry install. Version `0.3.0` is the first common
+version of all seven packages, including the Host and the Kit; its release run
+records the registry readback and clean install that verify it. Other profiles
+are not verified, even inside the declared engine range.
 
 | Component | Verified version | How |
 | --- | --- | --- |
@@ -219,7 +234,10 @@ every version is already published and `latest`; otherwise bump the version.
 
 ### First version of a new package
 
-npm needs a package to exist before a Trusted Publisher can be configured.
+`0.3.0` is the first version of `@extension-foundation/host` and
+`@extension-foundation/kit`. npm needs a package to exist before a Trusted
+Publisher can be configured, so these two identities take the bootstrap below
+while the five existing packages publish through the trusted workflow.
 
 1. The owner creates the `extension-foundation` npm organization once
    (done on 2026-12-13). The repository's `npm` environment allows deployments
@@ -237,8 +255,9 @@ npm needs a package to exist before a Trusted Publisher can be configured.
 4. The owner publishes each new package once from that archive, with an
    interactive npm login, for example
    `npm publish ./extension-foundation-catalog-0.3.0.tgz --access public --tag bootstrap --provenance=false --ignore-scripts`.
-   Publish `catalog` before `node-catalog`. npm may also point `latest` at the
-   new version, so finish step 6 right away.
+   Publish `core`, `catalog` and `node-artifact` before the packages that depend on
+   them; publish `host` and `kit` in the same pass. npm may also point `latest` at
+   the new version, so finish step 6 right away.
 5. For every package, configure the Trusted Publisher in its npm package settings:
    organization `agent-teams-ai`, repository `extension-foundation`, workflow
    `npm-release.yml`, environment `npm`, with publish and dist-tag permissions.

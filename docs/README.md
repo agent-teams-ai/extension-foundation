@@ -58,6 +58,7 @@ Read by responsibility:
 | Concern | Document |
 | --- | --- |
 | Author owner-defined contribution contracts | [Core package guide](../packages/core/README.md) |
+| Install released packages in a consumer project | [Consumer project](architecture/consumer-project.md) |
 | Change persistent plugin data and check a release | [Changing Stored Data](architecture/changing-stored-data.md) |
 | Migrate generated plugin contracts and owner references | [Generated contract migration](architecture/generated-contract-migration.md) |
 | Verify a signed artifact and bind its exports to a Host contract | [Node artifact guide](../packages/node-artifact/README.md) |
