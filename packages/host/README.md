@@ -112,7 +112,10 @@ source tests alone do not qualify adoption.
 
 A missing or expired result proves neither failure nor non-execution. Status is an observation,
 not permission to retry, a grant, proof of useful runtime adoption or proof of cleanup. The command
-owner remains responsible for authorization, retained data and recovery choreography.
+owner remains responsible for authorization, retained data and recovery choreography. In particular,
+`status: "removed"` reports that the removal selection committed; its `cleanup: "not-established"`
+does not claim that archive or state deletion has settled. Cleanup may complete after that receipt or
+remain a retryable maintenance debt, so a caller that needs physical deletion must observe it separately.
 
 ## Adapter profiles
 

@@ -74,6 +74,7 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<A
     choose: (target, contribution, by) => run(commands.choose(target, contribution, by)),
     order: (target, contributions, by) => run(commands.order(target, contributions, by)),
     list: () => run(commands.list()),
+    newerVersions: () => run(commands.newerVersions()),
     items: (place) => {
       if (closed()) {
         throw new HostError("host-closed")

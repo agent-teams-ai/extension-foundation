@@ -113,6 +113,8 @@ export interface Area<Display extends ConnectionDisplayPolicy = ConnectionDispla
   readonly choose: (target: string, contribution: string | undefined, by: Subject) => Promise<Changed>
   readonly order: (target: string, contributions: readonly string[], by: Subject) => Promise<Changed>
   readonly list: () => Promise<readonly PluginView[]>
+  /** Report only: newer versions found in each installed plugin's source; never updates. */
+  readonly newerVersions: () => Promise<NewerVersionsReport>
   readonly items: (place: string) => readonly PlacedItem[]
   readonly call: (operation: string, input: Json, by: Subject, options?: CallOptions) => Promise<Json>
   readonly callTyped: <O extends DefinedCallable>(operation: O, input: In<O>, by: Subject, options?: CallOptions) => Promise<Out<O>>
@@ -203,6 +205,16 @@ export interface Missing {
 export interface Because {
   readonly reason: "missing" | "disabled" | "incompatible" | "failed" | "cycle" | "broken"
   readonly plugin: string
+}
+export interface NewerVersion {
+  readonly plugin: string
+  readonly version: string
+  readonly source: string
+  readonly at: number
+}
+export interface NewerVersionsReport {
+  readonly items: readonly NewerVersion[]
+  readonly failed: readonly string[]
 }
 export interface PluginView {
   readonly plugin: string
