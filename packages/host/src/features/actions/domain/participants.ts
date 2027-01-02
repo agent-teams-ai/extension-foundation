@@ -143,13 +143,28 @@ const planItem = (item: Participant, entries: readonly Participant[] | undefined
   return { placed, conflicts }
 }
 
+/** `instead` of a spot: only the chosen replacement acts and several without a choice are a conflict.
+ * The conflict names the spot as its target; the left-out contributions stay installed for a later choice. */
+const planSpotInstead = (place: string, planned: readonly { readonly placed: PlacedEntry; readonly conflicts: readonly Conflict[] }[],
+  picked: Picked): { readonly planned: readonly { readonly placed: PlacedEntry; readonly conflicts: readonly Conflict[] }[]; readonly conflicts: readonly Conflict[] } => {
+  const instead = planned.filter(({ placed }) => placed.fields.at === "instead")
+  if (instead.length === 0) {return { planned, conflicts: [] }}
+  const replacement = pickReplacement(instead.map(({ placed }) => ({ id: placed.contribution })), picked, place)
+  const chosen = replacement.chosen?.id
+  return {
+    planned: planned.filter(({ placed }) => placed.fields.at !== "instead" || placed.contribution === chosen),
+    conflicts: replacement.conflict === undefined ? [] : [replacement.conflict],
+  }
+}
+
 const planPlaces = (found: Opened, targeted: ReadonlyMap<string, readonly Participant[]>, choices: Chosen) => {
   const places = new Map<string, readonly PlacedEntry[]>()
   const conflicts: Conflict[] = []
   for (const [place, items] of byTarget([...found.placed.values()])) {
     const planned = inOrder(items, choices.order.get(place)).map((item) => planItem(item, targeted.get(item.id), choices))
-    places.set(place, planned.map(({ placed }) => placed))
-    conflicts.push(...planned.flatMap((entry) => entry.conflicts))
+    const spot = planSpotInstead(place, planned, choices.picked)
+    places.set(place, spot.planned.map(({ placed }) => placed))
+    conflicts.push(...planned.flatMap((entry) => entry.conflicts), ...spot.conflicts)
   }
   return { places, conflicts }
 }

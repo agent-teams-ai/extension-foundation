@@ -41,6 +41,8 @@ export type {
   Questionnaire,
   Wider,
   PluginView,
+  NewerVersion,
+  NewerVersionsReport,
 } from "./features/commands/contracts/host.ts"
 export type { Conflict, PlacedItem } from "./features/actions/contracts/items.ts"
 export type { AdoptionStatus, CleanupStatus } from "./features/commands/contracts/operation.ts"

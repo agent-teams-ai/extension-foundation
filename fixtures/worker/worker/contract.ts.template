@@ -1,0 +1,21 @@
+import { defineEvent, defineOperation, defineState } from "@extension-foundation/core"
+import { Type } from "typebox"
+
+export const requested = defineEvent("acme/worker/requested", { data: Type.Object({ n: Type.Integer() }) })
+export const ticks = defineState("acme/worker/ticks", { value: Type.Integer(), initial: 0, for: "everyone" })
+export const seen = defineState("acme/worker/seen", { value: Type.Integer(), initial: 0, for: "everyone" })
+export const holding = defineState("acme/worker/holding", { value: Type.Boolean(), initial: false, for: "everyone" })
+export const released = defineState("acme/worker/released", { value: Type.Boolean(), initial: false, for: "everyone" })
+export const status = defineOperation("acme/worker/status", {
+  input: Type.Object({}), output: Type.Object({ ticks: Type.Integer(), seen: Type.Integer(), holding: Type.Boolean() }),
+  readOnly: true, object: "none",
+})
+export const hold = defineOperation("acme/worker/hold", {
+  input: Type.Object({}), output: Type.Object({ released: Type.Boolean() }), object: "none",
+})
+export const releaseOp = defineOperation("acme/worker/release", {
+  input: Type.Object({}), output: Type.Boolean(), object: "none",
+})
+export const ticket = defineOperation("acme/worker/ticket", {
+  input: Type.Object({ ticket: Type.String() }), output: Type.String(), object: "ticket",
+})

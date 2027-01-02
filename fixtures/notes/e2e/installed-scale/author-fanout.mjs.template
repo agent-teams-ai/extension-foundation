@@ -1,0 +1,90 @@
+// Fanout and failure-profile author: one target plugin with an operation that allows `check`,
+// its next version, 100 dependant plugins that check that operation, and one plugin whose
+// module throws when the Host starts it.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises'
+import { isAbsolute, join } from 'node:path'
+import { performance } from 'node:perf_hooks'
+
+const root = process.env.EF_FANOUT_AUTHOR
+const dest = process.env.EF_FANOUT_OUTPUT
+const followers = Number(process.env.EF_FANOUT_DEPENDANTS ?? '100')
+const coreVersion = process.env.EF_FANOUT_CORE_VERSION ?? '0.2.0'
+assert.ok(root && dest && isAbsolute(root) && isAbsolute(dest), 'absolute EF_FANOUT_AUTHOR and EF_FANOUT_OUTPUT required')
+const author = await realpath(root), output = await realpath(dest)
+const cli = await realpath(join(author, 'node_modules/@extension-foundation/kit/dist/cli.js'))
+const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+const contract = join(author, 'node_modules/@scale/fanout-contract')
+await mkdir(contract, { recursive: true })
+await writeFile(join(contract, 'package.json'), JSON.stringify({ name: '@scale/fanout-contract', version: '1.0.0', type: 'module', main: 'index.js', types: 'index.d.ts', exports: { '.': { types: './index.d.ts', default: './index.js' } }, dependencies: { '@extension-foundation/core': coreVersion, typebox: '1.4.12' } }, null, 2) + '\n')
+await writeFile(join(contract, 'index.js'), [
+  "import { defineOperation } from '@extension-foundation/core'",
+  "import { Type } from 'typebox'",
+  "export const fanPing = defineOperation('scale/fanout-target/ping', {",
+  '  input: Type.Object({ token: Type.String() }),',
+  '  output: Type.Object({ plugin: Type.String(), token: Type.String(), checks: Type.Number() }),',
+  "  allow: ['handle', 'check'],",
+  '})',
+  '',
+].join('\n'))
+await writeFile(join(contract, 'index.d.ts'), [
+  "import type { Operation } from '@extension-foundation/core'",
+  'export declare const fanPing: Operation<{ readonly token: string }, { readonly plugin: string; readonly token: string; readonly checks: number }, "handle" | "check", "scale/fanout-target/ping">',
+  '',
+].join('\n'))
+const sources = await mkdtemp(join(author, 'scale-fanout-'))
+const archives = await mkdtemp(join(output, 'fanout-packs-'))
+const start = performance.now(), entries = []
+const pack = async folder => {
+  const text = execFileSync(process.execPath, [cli, 'pack', '--trust-project', '--out', archives, '--json'], { cwd: folder, encoding: 'utf8', timeout: 90000, maxBuffer: 4 * 1024 * 1024 })
+  const packed = JSON.parse(text)
+  assert.equal(packed.ok, true, text)
+  const archive = await realpath(packed.file)
+  const bytes = await readFile(archive)
+  return { archive, sha256: hash(bytes), packageDigest: packed.digest }
+}
+const writePkg = async (folder, name, files, id, version = '1.0.0') => {
+  await mkdir(folder)
+  await writeFile(join(folder, 'package.json'), JSON.stringify({ name, version, displayName: name, private: true, type: 'module', dependencies: { '@extension-foundation/core': coreVersion, '@scale/fanout-contract': '1.0.0', typebox: '1.4.12' }, devDependencies: { typescript: '7.0.2' } }))
+  await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2024', module: 'preserve', moduleResolution: 'bundler', lib: ['ES2024', 'DOM'], types: [], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, skipLibCheck: false, noEmit: true }, include: ['*.ts'] }))
+  for (const [path, text] of Object.entries(files)) await writeFile(join(folder, path), text)
+  const packed = await pack(folder)
+  entries.push({ id, version, ...packed })
+}
+const targetPlugin = "import { definePlugin } from '@extension-foundation/core';\nimport { fanPing } from '@scale/fanout-contract';\nexport default definePlugin({ id: 'scale/fanout-target', contributes: [fanPing.handle('main', { run: () => import('./handler') })] });\n"
+await writePkg(join(sources, 'target1'), '@scale/fanout-target', {
+  'contract.ts': "export { fanPing } from '@scale/fanout-contract'\n",
+  'plugin.ts': targetPlugin,
+  'handler.ts': "export async function run(input: { readonly token: string }) { return { plugin: 'scale/fanout-target', token: input.token, checks: 0 } }\n",
+}, 'scale/fanout-target', '1.0.0')
+await writePkg(join(sources, 'target2'), '@scale/fanout-target', {
+  'contract.ts': "export { fanPing } from '@scale/fanout-contract'\n",
+  'plugin.ts': targetPlugin,
+  'handler.ts': "export async function run(input: { readonly token: string }) { return { plugin: 'scale/fanout-target', token: input.token, checks: 2 } }\n",
+}, 'scale/fanout-target', '2.0.0')
+for (let index = 0; index < followers; index++) {
+  const id = 'scale/fanout-d' + String(index).padStart(3, '0')
+  await writePkg(join(sources, 'd' + index), '@' + id, {
+    'plugin.ts': "import { definePlugin } from '@extension-foundation/core';\nimport { fanPing } from '@scale/fanout-contract';\nexport default definePlugin({ id: '" + id + "', contributes: [fanPing.check('rule', { run: () => import('./rule') })] });\n",
+    'rule.ts': "export async function run(): Promise<true> { return true }\n",
+  }, id)
+}
+let broken = null
+if (process.env.EF_FANOUT_BROKEN === '1') {
+  const brokenFolder = join(sources, 'broken')
+  await mkdir(brokenFolder)
+  await writeFile(join(brokenFolder, 'package.json'), JSON.stringify({ name: '@scale/broken', version: '1.0.0', displayName: 'Scale broken', private: true, type: 'module', dependencies: { '@extension-foundation/core': coreVersion, typebox: '1.4.12' }, devDependencies: { typescript: '7.0.2' } }))
+  await writeFile(join(brokenFolder, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2024', module: 'preserve', moduleResolution: 'bundler', lib: ['ES2024', 'DOM'], types: [], strict: true, noUncheckedIndexedAccess: true, exactOptionalPropertyTypes: true, skipLibCheck: false, noEmit: true }, include: ['*.ts'] }))
+  await writeFile(join(brokenFolder, 'plugin.ts'), "import { definePlugin } from '@extension-foundation/core';\nthrow new Error('scale-broken-module');\nexport default definePlugin({ id: 'scale/broken', contributes: [] });\n")
+  broken = { id: 'scale/broken', ...(await pack(brokenFolder)) }
+}
+const manifest = {
+  format: 1, kind: 'synthetic-fanout-input', dependants: followers, broken,
+  core: join(author, 'node_modules/@extension-foundation/core/package.json'), cli, node: process.version,
+  buildMs: performance.now() - start, entries,
+}
+const destination = join(archives, 'fanout-inputs.json')
+await writeFile(destination, JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' })
+console.log(JSON.stringify({ status: 'prepared', manifest: destination, count: entries.length, broken: manifest.broken?.archive ?? null }))

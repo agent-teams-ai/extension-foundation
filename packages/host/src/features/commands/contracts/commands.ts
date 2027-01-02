@@ -9,7 +9,7 @@ import type { CallFailed } from "../../plugin-instance/contracts/errors.ts"
 import type { HostError } from "./host-error.ts"
 import type {
   ActivityPage, Allowed, CallOptions, Changed, ChoiceReview, CleanupReport, DiagnosticEntry, HistoryFilter, InstallPreview, ObjectId,
-  Permissions, PlacedItem, PluginView, Questionnaire, QuestionAnswer as Answer, Relations, RemovalPreview, RollbackData, RollbackPreview, Wider,
+  NewerVersionsReport, Permissions, PlacedItem, PluginView, Questionnaire, QuestionAnswer as Answer, Relations, RemovalPreview, RollbackData, RollbackPreview, Wider,
 } from "./host.ts"
 import type { ViewCommands, SettingsPart } from "./view.ts"
 import type { SettingsEdit, SettingsOwner } from "../../settings/contracts/settings.ts"
@@ -40,6 +40,7 @@ export interface AreaCommands {
   readonly choose: (target: string, contribution: string | undefined, by: Subject) => Outcome<Changed>
   readonly order: (target: string, contributions: readonly string[], by: Subject) => Outcome<Changed>
   readonly list: () => Outcome<readonly PluginView[]>
+  readonly newerVersions: () => Outcome<NewerVersionsReport>
   readonly items: (place: string) => readonly PlacedItem[]
   readonly call: (operation: string, input: Json, context: { readonly by: Subject; readonly open?: CallOptions["open"]; readonly expected?: { readonly input: string; readonly output: string } }) => Outcome<Json>
   readonly emit: (event: string, data: Json, options: { readonly eventId: string; readonly by: Subject }) => Outcome<void>

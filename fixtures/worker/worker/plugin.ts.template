@@ -1,0 +1,14 @@
+import { definePlugin, schedule } from "@extension-foundation/core"
+import { hold, releaseOp, requested, status, ticket } from "./contract.ts"
+
+export default definePlugin({
+  id: "acme/worker",
+  contributes: [
+    requested.observe("on-requested", { run: () => import("./observe.ts") }),
+    schedule.add("tick", { every: "1m", run: () => import("./tick.ts") }),
+    hold.handle("hold-handler", { run: () => import("./held.ts") }),
+    releaseOp.handle("release-handler", { run: () => import("./release.ts") }),
+    status.handle("status-handler", { run: () => import("./status.ts") }),
+    ticket.handle("ticket-handler", { run: () => import("./ticket.ts") }),
+  ],
+})

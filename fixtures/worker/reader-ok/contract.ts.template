@@ -1,0 +1,8 @@
+import { defineOperation } from "@extension-foundation/core"
+import { demoRead } from "@worker/app-contract"
+import { Type } from "typebox"
+
+export { demoRead }
+export const readOut = defineOperation("acme/reader-ok/read-out", {
+  input: Type.Object({ id: Type.String() }), output: Type.String(), uses: [demoRead], object: "none",
+})
