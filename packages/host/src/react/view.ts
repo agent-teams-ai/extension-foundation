@@ -15,12 +15,15 @@ import { nativeField } from "./native-field.ts"
 import { windowOpener, type WindowFace } from "../dom/windows.ts"
 import { useWindows } from "./windows.ts"
 
-interface ItemProps { readonly item: ViewItem; readonly input: Json }
+interface ItemProps { readonly item: ViewItem; readonly input: Json; readonly children?: ReactNode
+  readonly content?: HTMLElement; readonly drawn?: () => void; readonly failed?: (reason: FailureReason) => void }
 function Ready(props: { readonly loaded: ElementType<ViewProps>; readonly attachment: ViewAttachment; readonly ready: () => void
+  readonly drawn?: () => void
+  readonly children?: ReactNode
   readonly container: { readonly current: HTMLSpanElement | null } }): ReactNode {
-  useEffect(props.ready, [props.ready])
+  useEffect(() => { props.ready(); props.drawn?.() }, [props.ready])
   return createElement("span", { ref: props.container, style: { display: "contents" } },
-    createElement(props.loaded, { ctx: props.attachment.ctx }))
+    createElement(props.loaded, { ctx: props.attachment.ctx, ...(props.children === undefined ? {} : { children: props.children }) }))
 }
 function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly attempt: number }): ReactNode {
   const host = useHost()
@@ -80,7 +83,9 @@ function BuiltInMounted(props: ItemProps & { readonly build: BuiltIn; readonly a
   if (timedOut) {throw new ViewFailure("timeout")}
   return attachment === undefined ? null : createElement(ViewOwner.Provider, { value: props.item.plugin },
     createElement(ComponentsProvider, { resolve }, createElement(Suspense, { fallback: null },
-      createElement(Ready, { loaded, attachment, ready, container }))))
+      createElement(Ready, { loaded, attachment, ready, container,
+        ...(props.drawn === undefined ? {} : { drawn: props.drawn }),
+        ...(props.children === undefined ? {} : { children: props.children }) }))))
 }
 /** W1 owns each attachment; React owns only its host element and the mount handle. */
 function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme" | "createField"> }): ReactNode {
@@ -114,7 +119,9 @@ function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme" |
     if (element.current === null) {return}
     let active = true
     const owned = mountView({ client: host.client, item: props.item, input: props.input, element: element.current, page,
-      failed: reason => { if (active) {setFailure(reason)} } })
+      ...(props.content === undefined ? {} : { content: props.content }),
+      ...(props.drawn === undefined ? {} : { drawn: props.drawn }),
+      failed: reason => { if (active) {setFailure(reason); props.failed?.(reason)} } })
     mounted.current = owned
     return () => { active = false; if (mounted.current === owned) {mounted.current = null;} owned.close() }
   }, [host.client, identity, page])
@@ -125,6 +132,10 @@ function Installed(props: ItemProps & { readonly page: Omit<PageSetup, "theme" |
     createElement(DrawnPortals, { store: drawn }))
 }
 
+function ReportFailure(props: { readonly onFailure: () => void }): ReactNode {
+  useEffect(() => { props.onFailure() }, [])
+  return null
+}
 export function builtInFor(item: ViewItem, builds: readonly BuiltIn[] | undefined): BuiltIn | undefined {
   return builds?.find(({ plugin, version, digest }) =>
     plugin.id === item.plugin && version === item.version && digest === item.digest)
@@ -133,9 +144,11 @@ export function ItemView(props: ItemProps): ReactNode {
   const host = useHost()
   const [attempt, retry] = useState(0)
   const build = builtInFor(props.item, host.builtIn)
-  const fallback = (reason: FailureReason) => createElement(host.failure, {
-    plugin: props.item.plugin, pluginTitle: props.item.pluginTitle, reason, repeat: () => { retry((value) => value + 1) },
-  })
+  const fallback = (reason: FailureReason) => createElement(Fragment, null,
+    props.failed === undefined ? null : createElement(ReportFailure, { onFailure: () => { props.failed?.(reason) } }),
+    createElement(host.failure, {
+      plugin: props.item.plugin, pluginTitle: props.item.pluginTitle, reason, repeat: () => { retry((value) => value + 1) },
+    }))
   return createElement(FailureBoundary, { key: attempt, fallback }, build !== undefined
     ? createElement(BuiltInMounted, { ...props, build, attempt })
     : host.page === undefined ? fallback("no-view") : createElement(Installed, { ...props, page: host.page }))

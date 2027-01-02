@@ -52,8 +52,14 @@ export interface PageSetup {
 export interface MountOptions {
   readonly client: PluginClient; readonly item: ViewItem; readonly input: Json; readonly element: HTMLElement
   readonly page: PageSetup; readonly failed: (reason: FailureReason) => void
+  /** The element an `around` view wraps, given to the view as `ctx.ui.content`. */
+  readonly content?: HTMLElement
+  /** One successful drawing of this attempt: the view mounted and drew at least once. */
+  readonly drawn?: () => void
 }
 export { mountView } from "./mount-view.ts"
+export { attachSpot } from "./spots.ts"
+export type { SpotOptions, SpotPoint, SpotWay } from "./spots.ts"
 export { createStyleOwner } from "./styles.ts"
 export type { StyleOwner } from "./styles.ts"
 export type { CreateComponent, ImageLease } from "./contracts.ts"
