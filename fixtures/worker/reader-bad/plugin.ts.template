@@ -1,0 +1,7 @@
+import { definePlugin } from "@extension-foundation/core"
+import { readOut } from "./contract.ts"
+
+export default definePlugin({
+  id: "acme/reader-bad",
+  contributes: [readOut.handle("read-out-handler", { run: () => import("./read-out.ts") })],
+})

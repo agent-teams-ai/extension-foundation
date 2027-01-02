@@ -1,0 +1,6 @@
+import type { Ctx, In } from "@extension-foundation/core"
+import { ticket } from "./contract.ts"
+
+export async function run(input: In<typeof ticket>, _ctx: Ctx<{ operation: typeof ticket }>) {
+  return "ticket " + input.ticket
+}

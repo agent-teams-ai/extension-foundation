@@ -1,0 +1,6 @@
+import type { Ctx, In } from "@extension-foundation/core"
+import { holding, seen, status, ticks } from "./contract.ts"
+
+export async function run(_input: In<typeof status>, ctx: Ctx<{ operation: typeof status }>) {
+  return { ticks: await ctx.state(ticks).read(), seen: await ctx.state(seen).read(), holding: await ctx.state(holding).read() }
+}

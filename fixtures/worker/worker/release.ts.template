@@ -1,0 +1,7 @@
+import type { Ctx, In } from "@extension-foundation/core"
+import { releaseOp, released } from "./contract.ts"
+
+export async function run(_input: In<typeof releaseOp>, ctx: Ctx<{ operation: typeof releaseOp }>) {
+  await ctx.state(released).set(true)
+  return true
+}

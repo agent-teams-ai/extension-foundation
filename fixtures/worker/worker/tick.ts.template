@@ -1,0 +1,6 @@
+import type { Ctx } from "@extension-foundation/core"
+import { ticks } from "./contract.ts"
+
+export async function run(ctx: Ctx<{}>) {
+  await ctx.state(ticks).update((n) => n + 1)
+}

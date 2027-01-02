@@ -1,0 +1,122 @@
+#!/bin/sh
+# Fresh prepare -> pack -> install -> run for the synthetic worker and refusal witnesses.
+# TEST only. Installs the published @extension-foundation packages in a new scratch directory.
+set -eu
+: "${EF_WORKER_SCRATCH:?set EF_WORKER_SCRATCH to a new empty directory}"
+: "${EF_WORKER_FIXTURE:?set EF_WORKER_FIXTURE to the fixtures/worker directory of this repository}"
+case "$EF_WORKER_SCRATCH" in /*) ;; *) echo "EF_WORKER_SCRATCH must be absolute" >&2; exit 1;; esac
+case "$EF_WORKER_FIXTURE" in /*) ;; *) EF_WORKER_FIXTURE=$(CDPATH= cd -- "$EF_WORKER_FIXTURE" && pwd -P);; esac
+SCRATCH=$EF_WORKER_SCRATCH
+FIXTURE=$EF_WORKER_FIXTURE
+test -d "$SCRATCH"
+test -z "$(ls -A "$SCRATCH")" || { echo "scratch directory must be empty" >&2; exit 1; }
+export npm_config_audit=false npm_config_fund=false npm_config_update_notifier=false
+
+materialize() {
+  src=$1
+  dst=$2
+  mkdir -p "$dst"
+  for f in $(find "$src" -type f -name '*.template'); do
+    rel=${f#"$src"/}
+    out=$dst/${rel%.template}
+    mkdir -p "$(dirname "$out")"
+    cp "$f" "$out"
+  done
+}
+
+mkdir -p "$SCRATCH/author" "$SCRATCH/app" "$SCRATCH/archives" "$SCRATCH/provenance" "$SCRATCH/tarballs" "$SCRATCH/plugin-files"
+
+cat > "$SCRATCH/author/package.json" <<'JSON'
+{"name":"worker-author","private":true,"type":"module","devDependencies":{"@extension-foundation/kit":"0.3.0","typescript":"7.0.2"}}
+JSON
+(cd "$SCRATCH/author" && npm install --ignore-scripts --no-audit --no-fund > install.log 2>&1)
+
+# The two app capability contract packages: only the first matches the capability of the running app.
+for contract in app-contract app-contract-v2; do
+  materialize "$FIXTURE/$contract" "$SCRATCH/author/$contract"
+  (cd "$SCRATCH/author" && ./node_modules/.bin/tsc -p "$contract")
+  (cd "$SCRATCH/author/$contract" && npm pack --pack-destination "$SCRATCH/tarballs" > /dev/null)
+done
+
+# Fresh authoring of the three plugins through the public Kit commands.
+for plugin in worker reader-bad reader-ok; do
+  materialize "$FIXTURE/$plugin" "$SCRATCH/author/$plugin"
+  (cd "$SCRATCH/author/$plugin" && npm install --ignore-scripts --no-audit --no-fund > install.log 2>&1)
+  (cd "$SCRATCH/author/$plugin" && ../node_modules/.bin/extension-kit check --trust-project && ../node_modules/.bin/extension-kit pack --trust-project --out dist)
+  archive=$(find "$SCRATCH/author/$plugin/dist" -name plugin.tgz)
+  test -n "$archive"
+  cp "$archive" "$SCRATCH/archives/$plugin.tgz"
+done
+
+# The headless application installs only core and host (plus the typebox schema library).
+cat > "$SCRATCH/app/package.json" <<'JSON'
+{"name":"worker-headless-app","private":true,"type":"module","dependencies":{"@extension-foundation/core":"0.3.0","@extension-foundation/host":"0.3.0","typebox":"1.4.12"}}
+JSON
+cp "$FIXTURE/app/witness.mjs.template" "$SCRATCH/app/witness.mjs"
+(cd "$SCRATCH/app" && npm install --ignore-scripts --no-audit --no-fund > install.log 2>&1)
+
+# The worker app must not carry React, a page bundle or Kit.
+test ! -e "$SCRATCH/app/node_modules/react"
+test ! -e "$SCRATCH/app/node_modules/react-dom"
+test ! -e "$SCRATCH/app/node_modules/@extension-foundation/kit"
+foundation=$(ls "$SCRATCH/app/node_modules/@extension-foundation" | tr '\n' ' ')
+test "$foundation" = "core host "
+test -z "$(find "$SCRATCH/app" -name '*.tsx' -not -path '*/node_modules/*')"
+echo "app-dependencies core@0.3.0 host@0.3.0 typebox@1.4.12 no-react no-page-bundle no-kit"
+
+# Installed artifact provenance: registry integrity, archive bytes and installed bytes.
+SRATCH_APP="$SCRATCH/app" SCRATCH_PROVENANCE="$SCRATCH/provenance" node --input-type=module <<'NODE'
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const scratch = process.env.SCRATCH_PROVENANCE;
+const app = process.env.SRATCH_APP;
+const out = { packages: {} };
+const walk = (root, relative = "") => readdirSync(join(root, relative), { withFileTypes: true }).flatMap((entry) => {
+  const path = relative === "" ? entry.name : relative + "/" + entry.name;
+  return entry.isDirectory() ? walk(root, path) : [path];
+});
+const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+for (const name of ["core", "host"]) {
+  const spec = "@extension-foundation/" + name + "@0.3.0";
+  const meta = JSON.parse(execFileSync("npm", ["view", spec, "dist", "--json"], { encoding: "utf8" }));
+  const filename = name + "-0.3.0.tgz";
+  const archive = join(scratch, filename);
+  const response = await fetch(meta.tarball);
+  if (!response.ok) throw new Error("cannot download " + meta.tarball + ": " + response.status);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  writeFileSync(archive, bytes);
+  const integrity = "sha512-" + createHash("sha512").update(bytes).digest("base64");
+  const extracted = join(scratch, "extracted-" + name);
+  mkdirSync(extracted, { recursive: true });
+  execFileSync("tar", ["-xzf", archive, "-C", extracted]);
+  const tarFiles = walk(join(extracted, "package"))
+    .map((path) => [path, sha256(readFileSync(join(extracted, "package", path)))]);
+  const installedRoot = join(app, "node_modules/@extension-foundation", name);
+  const installed = walk(installedRoot).filter((path) => !path.startsWith("node_modules/"))
+    .map((path) => [path, sha256(readFileSync(join(installedRoot, path)))]);
+  const tarMap = new Map(tarFiles);
+  const installedMap = new Map(installed);
+  const differing = [...new Set([...tarMap.keys(), ...installedMap.keys()])].filter((path) => tarMap.get(path) !== installedMap.get(path));
+  out.packages[name] = {
+    version: JSON.parse(readFileSync(join(installedRoot, "package.json"), "utf8")).version,
+    tarball: meta.tarball, registryIntegrity: meta.integrity, computedIntegrity: integrity,
+    integrityMatches: integrity === meta.integrity, archive: filename, archiveSha256: sha256(bytes),
+    archiveFiles: tarFiles.length, installedFiles: installed.length, differing,
+  };
+  if (integrity !== meta.integrity) throw new Error("registry integrity differs for " + spec);
+  if (differing.length !== 0) throw new Error("installed files differ from the archive for " + spec + ": " + differing.join(", "));
+}
+writeFileSync(join(scratch, "provenance.json"), JSON.stringify(out, null, 2));
+console.log("provenance", JSON.stringify(out));
+NODE
+
+EF_WORKER_ARCHIVE="$SCRATCH/archives/worker.tgz" EF_READER_BAD="$SCRATCH/archives/reader-bad.tgz" \
+  EF_READER_OK="$SCRATCH/archives/reader-ok.tgz" EF_WORKER_FILES="$SCRATCH/plugin-files" \
+  EF_WORKER_RECEIPT="$SCRATCH/receipt.json" \
+  node "$SCRATCH/app/witness.mjs" > "$SCRATCH/witness.log" 2>&1 || { tail -40 "$SCRATCH/witness.log" >&2; exit 1; }
+tail -3 "$SCRATCH/witness.log"
+echo "receipt $SCRATCH/receipt.json"
+sha256sum "$SCRATCH/receipt.json" "$SCRATCH/witness.log" "$SCRATCH/provenance/provenance.json" "$SCRATCH/archives/worker.tgz" "$SCRATCH/archives/reader-bad.tgz" "$SCRATCH/archives/reader-ok.tgz" 2>/dev/null || shasum -a 256 "$SCRATCH/receipt.json" "$SCRATCH/witness.log" "$SCRATCH/provenance/provenance.json" "$SCRATCH/archives/worker.tgz" "$SCRATCH/archives/reader-bad.tgz" "$SCRATCH/archives/reader-ok.tgz"

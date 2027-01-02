@@ -1,0 +1,253 @@
+// Installed witness of the synthetic worker application on the published Host bytes.
+// E2: installed headless worker (schedule, defineEvent, long operation, service background identity,
+// scoped outsider refusal, held operation and clean close).
+// E3: incompatible owner contract refusal with a same-grant positive control, and closed-message
+// protocol refusals. Synthetic TEST only; this is not a hostile-code containment boundary.
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import { defineCapability, defineEvent, describeCapability } from "@extension-foundation/core";
+import { openHost, snapshotPackage, validateResourceTuple, verifiedResource } from "@extension-foundation/host";
+import { createMemoryHistory, createMemorySecrets, createMemoryStorage } from "@extension-foundation/host/testing";
+import { Type } from "typebox";
+
+const env = process.env;
+for (const name of ["EF_WORKER_ARCHIVE", "EF_READER_BAD", "EF_READER_OK", "EF_WORKER_FILES", "EF_WORKER_RECEIPT"]) {
+  if (!env[name]) throw new Error(name + " is required");
+}
+const events = [];
+const summary = {};
+const log = (name, data) => {
+  const line = JSON.stringify({ at: new Date().toISOString(), name, ...data });
+  events.push(JSON.parse(line));
+  console.log(line);
+};
+
+function diskFiles(directory) {
+  const dirOf = (digest) => {
+    const name = /^sha256:([0-9a-f]{64})$/u.exec(digest)?.[1];
+    if (!name) throw new TypeError("not a digest: " + digest);
+    return join(directory, name);
+  };
+  const inside = (base, path) => {
+    const local = relative(base, resolve(base, path));
+    if (local === "" || local === ".." || local.startsWith(".." + sep) || isAbsolute(local)) throw new TypeError("not a plugin file: " + path);
+    return local;
+  };
+  return {
+    async put(contents) {
+      const snapshot = snapshotPackage(contents);
+      const target = dirOf(snapshot.digest);
+      await mkdir(directory, { recursive: true });
+      const temp = join(directory, ".put-" + snapshot.digest.slice(7, 19));
+      await rm(temp, { recursive: true, force: true });
+      try {
+        for (const [path, bytes] of snapshot.files) {
+          await mkdir(dirname(join(temp, path)), { recursive: true });
+          await writeFile(join(temp, path), bytes);
+        }
+        await writeFile(join(temp, "package.json"), JSON.stringify({ type: "module" }));
+        await rename(temp, target);
+      } catch (error) {
+        await rm(temp, { recursive: true, force: true });
+        try { await readFile(join(target, "package.json")); } catch { throw error; }
+      }
+      log("files-put", { digest: snapshot.digest, files: snapshot.manifest.files.map((f) => [f.path, f.digest, f.size]) });
+    },
+    async read(file, signal) {
+      validateResourceTuple({ ...file }, signal);
+      let bytes;
+      try { bytes = await readFile(join(dirOf(file.packageDigest), inside(dirOf(file.packageDigest), file.path))); } catch { bytes = undefined; }
+      return verifiedResource(file, bytes, signal);
+    },
+    async load(digest, path) {
+      const directory = dirOf(digest);
+      log("files-load", { digest, path });
+      return import(pathToFileURL(join(directory, inside(directory, path))).href);
+    },
+    async remove(digest) {
+      await rm(dirOf(digest), { recursive: true, force: true });
+      log("files-remove", { digest });
+    },
+  };
+}
+
+const ann = { kind: "person", id: "ann" };
+const ed = { kind: "person", id: "ed" };
+const service = { kind: "service", id: "acme-worker-service", for: "ann" };
+const rights = {
+  revision: () => 0,
+  may: async (subject, area, questions) => {
+    log("rights-may", { subject, questions });
+    return questions.map((question) => {
+      if (subject.kind === "person" && subject.id === "ann") return true;
+      if (subject.kind === "service" && subject.id === "acme-worker-service") return question.action === "acme/worker/tick";
+      return false;
+    });
+  },
+  containers: async () => [],
+  background: async () => { log("rights-background", {}); return service; },
+};
+
+const demoRead = defineCapability("app/demo.read", {
+  input: Type.Object({ id: Type.String() }), output: Type.Object({ name: Type.String() }), effect: "read",
+});
+const sha = (text) => createHash("sha256").update(text).digest("hex");
+const capability = describeCapability(demoRead, sha);
+let capabilityEffects = 0;
+const requested = defineEvent("acme/worker/requested", { data: Type.Object({ n: Type.Integer() }) });
+
+const host = await openHost({
+  storage: createMemoryStorage(),
+  files: diskFiles(env.EF_WORKER_FILES),
+  capabilities: {
+    list: () => [capability],
+    run: async (id, input) => {
+      capabilityEffects += 1;
+      if (id !== "app/demo.read") throw new Error("no such capability: " + id);
+      return { name: "Project " + input.id };
+    },
+  },
+  rights, history: createMemoryHistory(), secrets: createMemorySecrets(), events: [requested], network: { allow: [] },
+});
+const area = await host.area("worker-area");
+log("host-open", {});
+
+const install = async (label, archive) => {
+  const preview = await area.preview("file:" + archive, ann);
+  log(label + "-preview", {
+    plugin: preview.manifest.id, version: preview.manifest.version, missing: preview.missing, problems: preview.problems,
+    permissions: preview.permissions, digest: preview.digest, choices: preview.choices,
+  });
+  if (preview.problems.length > 0) throw new Error(label + " problems: " + JSON.stringify(preview.problems));
+  const status = await area.install(preview.preview, ann, "fresh");
+  log(label + "-installed", status);
+  return preview;
+};
+
+// --- E2: installed worker
+const workerPreview = await install("worker", env.EF_WORKER_ARCHIVE);
+summary.workerDigest = workerPreview.digest;
+const status = async () => area.call("acme/worker/status", {}, ann);
+const initial = await status();
+log("worker-status-initial", initial);
+if (initial.ticks !== 0 || initial.seen !== 0) throw new Error("unexpected initial worker state");
+
+await area.emit("acme/worker/requested", { n: 1 }, { eventId: "e2-event-1", by: ann });
+await new Promise((r) => setTimeout(r, 500));
+const afterEvent = await status();
+log("worker-status-after-event", afterEvent);
+if (afterEvent.seen !== 1) throw new Error("worker event was not observed");
+
+// scoped object operation: owner positive control, outsider refused
+const claim = (by) => area.call("acme/worker/ticket", { ticket: "t1" }, by).then(
+  (value) => ({ ok: true, value }), (error) => ({ ok: false, code: error?.code, message: error?.message }));
+const ownerTicket = await claim(ann);
+log("worker-owner-ticket", ownerTicket);
+if (!ownerTicket.ok) throw new Error("owner ticket refused");
+const outsider = await claim(ed);
+log("worker-outsider-ticket", outsider);
+if (outsider.ok) throw new Error("outsider call was allowed");
+summary.outsider = outsider;
+
+// --- E3: connection protocol refusals and format negotiation (closed envelopes)
+const scenario = async (name, by, steps) => {
+  const out = [];
+  const connection = await area.connect(by, (text) => out.push(JSON.parse(text)), { ordinaryDraftFields: [] });
+  for (const step of steps) {
+    connection.receive(typeof step === "string" ? step : JSON.stringify(step));
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  await connection.close();
+  log("connection-" + name, { messages: out });
+  return out;
+};
+summary.connection = {
+  prehello: await scenario("prehello", ann, [{ kind: "ask", id: 1, command: "history", args: { filter: {}, limit: 1 } }]),
+  wrongFormat: await scenario("wrong-format", ann, [{ kind: "hello", format: 2 }]),
+  helloExtraField: await scenario("hello-extra", ann, [{ kind: "hello", format: 1, future: 1 }]),
+  watchExtraField: await scenario("watch-extra", ann, [{ kind: "hello", format: 1 }, { kind: "watch", id: 1, topic: { part: "plugins" }, future: 2 }]),
+  reusedId: await scenario("reused-id", ann, [{ kind: "hello", format: 1 }, { kind: "watch", id: 1, topic: { part: "plugins" } }, { kind: "watch", id: 1, topic: { part: "plugins" } }]),
+  unknownCommand: await scenario("unknown-command", ann, [{ kind: "hello", format: 1 }, { kind: "ask", id: 1, command: "nope", args: {} }]),
+  ownerHistory: await scenario("owner-history", ann, [{ kind: "hello", format: 1 }, { kind: "ask", id: 1, command: "history", args: { filter: {}, limit: 1 } }]),
+  outsiderHistory: await scenario("outsider-history", ed, [{ kind: "hello", format: 1 }, { kind: "ask", id: 1, command: "history", args: { filter: {}, limit: 1 } }]),
+  ownerPlugins: await scenario("owner-plugins", ann, [{ kind: "hello", format: 1 }, { kind: "watch", id: 1, topic: { part: "plugins" } }]),
+};
+if (summary.connection.prehello[0]?.code !== "bad-message") throw new Error("pre-hello message was not refused");
+if (summary.connection.wrongFormat[0]?.kind !== "refused-format" || summary.connection.wrongFormat[0]?.format !== 1) {
+  throw new Error("wrong format did not answer refused-format");
+}
+if (summary.connection.wrongFormat.length !== 1) throw new Error("session continued after a wrong format");
+if (summary.connection.helloExtraField[0]?.code !== "bad-message") throw new Error("unknown envelope field was not a closed-message refusal");
+if (summary.connection.watchExtraField.at(-1)?.code !== "bad-message") throw new Error("unknown watch field was not refused");
+if (summary.connection.reusedId.at(-1)?.code !== "bad-message") throw new Error("reused id was not refused");
+if (summary.connection.unknownCommand.at(-1)?.code !== "bad-message") throw new Error("unknown command was not refused");
+if (summary.connection.ownerHistory.at(-1)?.kind !== "answer") throw new Error("owner history was not answered");
+if (summary.connection.outsiderHistory.at(-1)?.code !== "not-allowed") throw new Error("outsider history was not refused");
+if (summary.connection.ownerPlugins.at(-1)?.kind !== "value") throw new Error("owner plugin watch was not delivered");
+
+// --- E3: incompatible owner contract is refused before any effect; compatible control counts one call
+const badPreview = await install("reader-bad", env.EF_READER_BAD);
+const badMissing = badPreview.missing.find((entry) => entry.id === "app/demo.read");
+if (badMissing?.reason !== "incompatible") throw new Error("incompatible preview did not report the capability: " + JSON.stringify(badPreview.missing));
+const okPreview = await install("reader-ok", env.EF_READER_OK);
+if (okPreview.missing.length !== 0) throw new Error("compatible preview reported missing needs");
+
+const grant = (plugin) => area.allow(plugin, [{ contribution: plugin + "/read-out-handler", target: "app/demo.read", object: "every", lasts: "always" }], ann);
+await grant("acme/reader-bad");
+await grant("acme/reader-ok");
+const list = await area.list();
+log("plugins-after-readers", list);
+if (list.find((entry) => entry.plugin === "acme/reader-bad")?.status !== "running") throw new Error("incompatible plugin was not kept running");
+
+const callReader = async (plugin) => area.call(plugin + "/read-out", { id: "d1" }, ann).then(
+  (value) => ({ ok: true, value }), (error) => ({ ok: false, code: error?.code, message: error?.message }));
+const badCall = await callReader("acme/reader-bad");
+log("reader-bad-call", { ...badCall, capabilityEffects });
+if (badCall.ok) throw new Error("incompatible contract call was allowed");
+if (capabilityEffects !== 0) throw new Error("incompatible contract produced an effect: " + capabilityEffects);
+const okCall = await callReader("acme/reader-ok");
+log("reader-ok-call", { ...okCall, capabilityEffects });
+if (!okCall.ok || okCall.value !== "Project d1") throw new Error("compatible contract call failed: " + JSON.stringify(okCall));
+if (capabilityEffects !== 1) throw new Error("compatible control did not count exactly one effect: " + capabilityEffects);
+summary.incompatible = { previewMissing: badPreview.missing, call: badCall, effectsAfterRefusal: 0 };
+summary.positiveControl = { call: okCall, effects: capabilityEffects };
+
+// --- E2: scheduled foreground tick, then held operation and clean close
+const started = Date.now();
+let scheduled = await status();
+while (scheduled.ticks < 1 && Date.now() - started < 90_000) {
+  await new Promise((r) => setTimeout(r, 2000));
+  scheduled = await status();
+}
+log("worker-status-scheduled", { ...scheduled, waitedMs: Date.now() - started });
+if (scheduled.ticks < 1) throw new Error("no scheduled tick observed");
+summary.scheduled = scheduled;
+
+const heldCall = area.call("acme/worker/hold", {}, ann).then(
+  (value) => ({ ok: true, value }), (error) => ({ ok: false, code: error?.code ?? String(error) }));
+let holding = false;
+for (let i = 0; i < 100 && !holding; i += 1) {
+  await new Promise((r) => setTimeout(r, 50));
+  holding = (await status()).holding;
+}
+log("worker-held-started", { holding });
+if (!holding) throw new Error("held operation never started");
+
+const firstClose = await host.close();
+log("close-1", firstClose);
+if (firstClose.complete && firstClose.settled) throw new Error("close reported settled while the held operation was still open");
+const heldResult = await heldCall;
+log("worker-held-result", heldResult);
+if (heldResult.ok) throw new Error("held call unexpectedly completed");
+await new Promise((r) => setTimeout(r, 2500));
+const secondClose = await host.close();
+log("close-2", secondClose);
+if (!secondClose.complete || !secondClose.settled || secondClose.debts.length !== 0) {
+  throw new Error("second close did not settle: " + JSON.stringify(secondClose));
+}
+summary.close = { first: firstClose, heldResult, second: secondClose };
+
+await writeFile(env.EF_WORKER_RECEIPT, JSON.stringify({ summary, events }, null, 2));
+log("done", { events: events.length });
