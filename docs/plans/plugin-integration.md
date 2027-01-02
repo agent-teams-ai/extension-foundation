@@ -32,6 +32,13 @@ observations below were made against EF `78926ef95b1d43010e35e56cde8866566c834af
 and Get Modular `f9b4a0e679505540c019cfe4a518c3af19698269`; verify all paths,
 contracts, pins and behavior against the selected current revisions before use.
 
+**Broad use.** Start P4.3 as soon as both applications have an installed
+operation. Work on P4.1a and P4.1b in parallel. Add visible portability to
+P4.3 when the first renderer works. Reuse the local authoring proof, the
+shared package selection and the existing qualification record. Finish each
+missing observation on its own boundary. No store, publication or live
+update service is required for these static trials.
+
 ## P1. Establish the shared inputs
 
 ### P1.1 — Map the example to the selected delivery
@@ -141,7 +148,7 @@ declared needs. Reuse the existing scenario assertions:
 | Action | Expected result |
 | --- | --- |
 | Default task with Carol rule | `[Team] abcd`, exactly one SQLite row |
-| Tabs and nested point | Overview, Log and Risk at their owned points |
+| Tabs and nested point | Overview, Log and Risk at their owned points. Use [P4.1a](#p41a--mount-an-installed-child-inside-one-open-view) to prove visible nesting. |
 | Explicitly choose Carol replacement | `local-1`; SQLite row count unchanged |
 | Disable History at current revision | Projects running; History disabled; dependent Carol waiting with that reason |
 | Call Projects again | A new valid project record |
@@ -235,6 +242,72 @@ and re-enable. If the view cannot read canonical history, mark that delivery
 separately pending: refresh time or Host activity is not proof. This optional
 connector does not gate the installed create-task journey.
 
+### C3.3 — Open installed History with verified project access
+
+This is the EF side of [GM C3.3](https://github.com/agent-teams-ai/get-modular/blob/main/docs/plans/modular-adoption/communication.md#c33--test-installed-history-through-host-admission).
+It is required for the joint installed History claim, independent of the
+optional P3.4 rename connector, native replacement and the full UI matrix.
+Use the existing installed path from P2.2 and P3.1. Inspect the actual Bob
+archive for the admitted history read. A tab declaration alone cannot supply
+it. If absent, the point owner supplies the importable descriptor and the
+plugin author builds a matching archive. Record the new digest. Keep the
+installed result pending until that archive answers. This does not admit a
+public SPI.
+
+1. **Select the opening in the application.** Resolve the subject from the
+   authenticated application session. Check access to the selected project and
+   bind its narrow history read port before exposing the point. The application
+   owns the project schema, policy and canonical store. A denied open yields
+   no reference, no project context sent to Bob and zero history reads.
+2. **Bind once in the Host.** Match the admitted point, operation and owner
+   contract to the selected installation and plugin generation. Give Bob a
+   typed reference for this opening only. The Host checks the caller, session
+   and binding on use. The reference alone grants no access. Kit derives the
+   type from the owner descriptor. Across isolation send only validated data,
+   including an opaque reference if needed. Keep ports, callbacks and cleanup
+   local. Never let a payload select another project or resolve an arbitrary
+   service. Keep project semantics out of the shared Host and Kit. If opening
+   is asynchronous, hold it before publication and close the requesting view.
+   Completing the open must expose nothing and release its resources once.
+3. **Protect both ends of an asynchronous read.** Check the live opening,
+   generation and current permissions before entering the port and again at
+   the last point before disclosure, including a cache hit or a queued reply.
+   Revoking only project access invalidates the affected read bindings while
+   leaving the views mounted and the plugin generation active. Assert zero
+   view disposals. On view close, invalidate that opening before cleanup,
+   detach its subscriptions and signal cancellation. Retain admitted work
+   until it settles. Reject a saved callback before any new effect. Closing
+   twice must not release a borrowed store or close another opening.
+4. **Exercise distinct failures.** Run the [shared opening matrix](https://github.com/agent-teams-ai/.github/blob/main/docs/plans/modular-integration.md#distinguish-the-project-the-opening-and-the-plugin-generation)
+   with the installed Bob archive. On a fresh run open the same project twice
+   and another project once. Hold a reply, revoke the first project's grant
+   for that subject, restore it **before** releasing the reply, then retry both
+   old references. Expect zero late deliveries and zero new port calls from
+   either old reference. A fresh opening succeeds and the other project stays
+   usable. Separately, present a valid reference from a different session
+   with the same project rights. Reject before the port and verify the original
+   session can still use its own reference. Use explicit barriers in the TEST
+   harness, never timing delays or public test switches. To isolate the Host
+   check, hold a successful port result before dispatch to Bob. Verify its
+   expected contents in the harness, revoke access and release the reply.
+   Require the documented refusal or drop for that boundary. A failed query
+   or a barrier before port entry cannot prove late delivery was suppressed.
+5. **Prove the installed path.** The EF integrator runs one composition with
+   GM's supplied public ports, expected complete histories and call observer.
+   Match the responding archive to its digest. Compare both the trusted
+   application read and Bob's delivered result with the expected history.
+   Withhold that archive in a clean control run. The application read must
+   still work and no Bob response may appear.
+   A built-in view, fixture callback or direct store query cannot replace it.
+
+Hand back one reproducible command with the source revisions, locked inputs,
+archive digest, selected point and operation, runtime profile, observed
+revisions, refusal reasons, call and delivery counts and final cleanup result.
+Report missing Host operations to EF, missing portable reads or expectations
+to GM, and missing grants to the fixture application. Reuse the existing
+Host lifetime and [execution guidance](plugin-authoring.md#current-execution).
+No new graph, project registry or LMU operation is needed for this check.
+
 ## P4. UI and portability
 
 ### P4.1 — Installed History in browser renderers
@@ -265,6 +338,141 @@ Screenshots compare before/with/after on the same machine. Missing engines and
 contracts remain pending; one supported surface can still prove the current
 local milestone.
 
+### P4.1a — Mount an installed child inside one open view
+
+Start as soon as one installed Bob view works. This is the nested panel
+case from [local authoring](plugin-authoring.md#3-independent-author-and-contribution-chain-b2b5-i6).
+It does not depend on the full browser matrix, native menus, live replacement
+or a catalog. The first target is a real React page with the installed Bob
+and Carol files. Keep a headless contribution list and a simulated DOM result
+as separate evidence.
+
+**Who owns the decision.** Bob contributes a History tab to the Projects
+point. Bob owns the typed `entryPanels` point. Carol imports that contract
+and contributes Risk. The Host can serve this direct child only through the
+specific open Bob view. Keep the existing root subscription restricted.
+Bob's parent point belongs to Projects. That fact does not give Bob access
+to other points owned by Projects. Carol gains no rights held by Bob.
+
+1. **Reproduce the missing panel.** Inspect the selected manifests and
+   installed entry files. Confirm Bob declares the panel point and Carol
+   contributes to that exact point. With Carol enabled, prove the Host sees
+   the contribution, then check whether the page actually mounts it inside
+   Bob. Record which boundary first loses it. Do not manufacture a row in
+   the renderer or load Carol from the application source tree.
+2. **Authorize the subscription in the Host.** Resolve the caller's live
+   opening using its authenticated session, area, selected installation,
+   contribution and generation. Resolve the child point through the active
+   manifest of the plugin that supplies that view. Check the exact owner,
+   point kind, operation, contract and input before observing or listing
+   children. Apply the existing selection and permission checks to each
+   contributor. Reject a missing or ambiguous owner. A name prefix, matching
+   schema, UI filter or caller-supplied plugin ID cannot prove ownership.
+3. **Keep input and authority separate.** The fixture opens Bob with
+   `{ projectId: "P7" }`. Bob renders its point with `{ entryId: "latest" }`.
+   Carol receives only the validated child input. Keep project restrictions
+   in the Host. Resolve child references and their allowed files, state and
+   operations against the child contribution and its own permissions. Check
+   the live parent chain before protected work and before delivery. Never
+   reuse the root opening as Carol's call context. A panel with no declared
+   calls must still render without acquiring a dummy capability.
+4. **Reuse the existing lifetime.** Bind subscriptions and pending work to
+   the opening in the existing Host scope. Two openings can share a source
+   identity without sharing a subscription or a revocation decision. Use the
+   existing scoped Effect path where it owns interruption and cleanup. Keep
+   the public descriptor and renderer independent of the executor. Neither
+   the application nor a renderer needs a second graph or permission table.
+   Scope each child placement to its opening, point and instance. Two rows
+   rendering the same point must not share input or disposal. When an opening
+   retires, detach its subscriptions without waiting for an idle cache timer.
+   A reconnect must not subscribe again for that opening.
+5. **Check the actual view and its removal.** With Carol absent, Bob still
+   works. Enable Carol and observe one `Risk of latest` inside the selected
+   Bob view. Disable Carol and observe removal of her panel while Bob and
+   unrelated siblings keep working. Restore her other changes as in P3.1.
+   Enable Carol again and observe one fresh panel.
+   Record the loaded file identities and mount and cleanup counts.
+
+Run the following variations independently on the same installed inputs.
+Use barriers in the TEST harness and capture the expected refusal or drop
+at the specified boundary. An unrelated exception is a failed test.
+
+| Change one fact | Required observation |
+| --- | --- |
+| Use another owner's point, a closed opening, a reference from another session, or an invalid child input. | No child subscription, asset delivery or mount. The valid sibling still works. |
+| Open the same Bob tab twice for P7. Close the first while its child is mounting. | Revoke access to that subtree immediately. No late display. Dispose any late mount once. The second panel still works. |
+| Hold a successful child reply in a fixture that declares a call. Close the parent, release the reply and invoke a saved callback. | No stale delivery or new effect. A fresh opening rejects the old reference. |
+| Disable the parent generation with both views open. | Both child subscriptions detach. Stop new work first, settle admitted work, close descendants before releasing their parent and account for any failed cleanup. |
+| Remove only the project read grant. | Apply C3.3 to data access. Do not treat this as a view close or transfer the revoked right to a child. |
+
+**Observe physical completion.** Hold a child finalizer with a TEST barrier,
+then close its parent twice. Both references must be unusable immediately.
+While held, assert that the parent has not released the resource still used
+by the child. Release the barrier and observe one child completion before
+one parent release. A component unmount, a cancellation request or a timeout
+cannot establish that ordering. Observe the actual owner of each cleanup.
+The end of a Host request alone says nothing about a pending renderer mount.
+If a close only signals cancellation, identify the missing completion
+observation there. Keep that claim pending until it can be measured.
+
+**Who can confirm release.** Revoke access immediately, independently of
+the cleanup result. Prefer direct observation by the trusted resource owner.
+If the plugin and the adapter share a renderer, a message available to both
+cannot prove who finished cleanup. Test the smallest isolated owner path
+only where direct observation is unavailable. A separate message name on
+the same channel is insufficient. The trusted owner must observe actual
+completion for the named resource, opening, generation and close attempt.
+Forwarding the plugin's own report does not establish completion.
+
+Hold the real finalizer. A plugin report, a prior attempt's reply, a timeout
+or a disconnect must leave release pending with the owner and the sibling
+usable. After actual completion, accept the matching result once. A repeated
+result cannot free the resource twice or affect a reopened view. If the
+profile cannot supply a trusted observation, report revocation and visible
+removal separately and retain cleanup responsibility. Keep this experiment
+independent of the installed panel test and the public author API.
+
+For the first supported renderer, retain a failing control with the child
+file withheld. Bob must remain usable and the child must not appear from
+a fallback. For another renderer or the second synthetic Host, reuse the
+same archives and Host contract. Keep application policy and composition
+in their respective Hosts. Record any required product-specific workaround
+as a gap before claiming reuse.
+
+### P4.1b — Make the nested result independently verifiable
+
+Use P4.1a as the behavioral specification. The Host owner supplies checks
+at admission and revocation. The renderer owner observes the installed files,
+actual mounts and cleanup. The TEST integrator joins those observations using
+existing opening and generation identities. Keep the expected relationship
+in the test independent of the production resolver.
+
+1. Before opening anything, inspect the packed manifests and member hashes.
+   Write down the expected parent contribution, point owner, child entry and
+   allowed input. Verify the installed member used by the loader, then the
+   actual placement inside Bob. A matching label elsewhere proves nothing.
+2. Keep the normal `latest` case. For repeated rows use two valid, visibly
+   different child inputs under the same open parent if the contract permits.
+   Remove one row during its mount and restore it. Confirm the surviving row
+   keeps its input, state and registration. The new placement rejects the old
+   reference. If the existing fixture admits only one input, use a separate
+   typed TEST fixture for the two-row case and label its result separately.
+3. Record the order of subscribe, mount start, revoke, detach, late result,
+   child completion and parent release for the relevant P4.1a cases. Use
+   trusted observations and barriers. Compare with a useful sibling action
+   while the first close is held. After settlement, compare subscriptions,
+   open resources and outstanding finalizers to the initial counts. Report
+   any retained work with its owner. A timeout alone cannot pass this check.
+4. Reuse one set of scenario expectations across renderers. Keep file loading,
+   UI actions and visible assertions specific to the tested adapter. No
+   renderer may implement owner matching, infer a parent or approve a grant.
+   A missing Host operation belongs to the Host owner. A missing descriptor
+   belongs to its point owner and Kit consumes it directly.
+5. Report installed visibility, immediate loss of access and confirmed cleanup
+   separately. Preserve the failing control, artifact hashes, run target and
+   observed ordering. Repeat only the affected cases on corrected bytes.
+   Hand this same set to P4.3 without modifying either plugin for Workspace.
+
 ### P4.2 — Nested menus and native Electron window
 
 After P4.1 and accepted Y1/Y2/I8c point, menu, window and input-authority
@@ -290,21 +498,95 @@ browser traces separate.
 
 ### P4.3 — Same archive in a second independent Host
 
-After P4.1, use independent Notes and Workspace Hosts with distinct process
-lifetimes, storage, rights and UI, both consuming the same accepted public
-application contract. Three pages of one Host or a different scale fixture do
-not qualify as a second Host. Hash the exact History archive before each install;
-install the same bytes without rebuilding. The second application supplies its
-own adapter or accepted connector, never imports History internals or copies the
-first runtime to simulate independence.
+Start with P2.2 and a working installed operation in each application.
+A headless result may land first. Add P4.1a and P4.1b on the first supported
+browser without waiting for other engines or native windows. Use the package
+selection in the [shared procedure](https://github.com/agent-teams-ai/.github/blob/main/docs/plans/modular-integration.md).
+The EF integrator owns the joined run. The two fixture owners keep independent
+composition and independent checks of the application's data.
 
-Execute the same useful input in each: only that Host's storage changes and
-contribution order is correct. Deny the second Host and observe zero writes while
-the first still succeeds. Disable History and terminate the first process; the
-second remains usable with its own authority, state and lifetime. Repeat packed
-imports in a clean disposable second project. Attach P3.2 and P3.3 only when
-claiming live and data support there. A successful static result is TEST
-portability evidence, not production adoption or stable SPI admission.
+**P4.3a. Prepare two installations.**
+
+1. Use Notes and Workspace in separate application processes with distinct
+   roots, sessions, storage, subject policy, UI and close ownership. Record
+   both process identities and storage locations using synthetic labels.
+   Two pages, areas or connections of one process cannot prove this claim.
+2. Build the owner contracts, SDK and selected plugins once. Save the
+   immutable Acme, Bob and Carol archives and the exact descriptor and Host
+   packages used. Include another independent author only when exercised.
+   Record which versions and entries each consumer actually resolves.
+3. Install in two clean directories outside producer workspaces. Use the
+   same bytes for every shared artifact. Compare digests before installation
+   and the selected installed entries afterwards. Keep each application's
+   own lock and adapter dependencies. No linked sources, private imports,
+   repacking for Workspace or resolution through another checkout.
+4. Start both applications concurrently. Confirm each process reads its own
+   initial data through an independent application read. Use overlapping
+   local project IDs with distinguishable records. Establish expected values
+   before the plugin call. Compare the actual installed point order with
+   the owner declaration and explicit application ordering.
+
+**P4.3b. Prove a useful effect, refusal and independent close.**
+
+1. Select the same supported public operation in both applications. For a
+   shared task command reuse P3.1 with the default rule, without selecting
+   the replacement. Expect exactly one new local record per allowed call.
+   For a shared Projects rename use P3.4 and its actual revision and history
+   expectations. A read-only join can prove reading and refusal. Keep the
+   write claim open until both support the same real command.
+2. Call A, inspect both stores, then call B and inspect both again. Check
+   actual payloads, revision changes and owner call counts. Deny B at the
+   selected boundary, repeat with an otherwise valid fresh request and
+   require the specific refusal and zero additional writes. A separate A
+   call must still succeed. Restore B through its normal policy path.
+3. On a real renderer show the installed Bob and Carol views in both
+   applications. Check application data through the appropriate read path.
+   The same `Risk of latest` label in both views cannot prove isolation.
+   Hold an A reply, close its opening and release the reply. Confirm no
+   stale display or action in A and a fresh successful read in B.
+4. Disable History in A, check the dependent state from P3.1 and keep B
+   usable. Shut down A and await its process and owned resource settlement
+   while B serves another request. Restart A on its own state. Check the
+   saved user choice and data, reject stale references and enable History
+   again. Require one fresh contribution per placement. Close both cleanly.
+5. In a separate copy substitute one incompatible required owner contract.
+   Predict the refusal from the installed admission contract and require zero
+   protected effects. Use a P2.1 code only if that matcher actually runs.
+   Restore the original locked inputs and rerun the affected action. If the
+   mismatch fails at build time, record that boundary and keep runtime
+   refusal separate.
+
+**P4.3c. Review the cost of the second application.**
+
+Compare the actual imports and the changes needed from an empty second
+composition. List the files, manual edits, missing instructions, time to
+first working call and workarounds. Storage, policy, binding application
+ports, layout and presentation may differ. A copied owner schema, lifecycle
+coordinator, permission matcher, SDK generator or renderer resolver is a
+reuse failure. Identify its single owner, consume the supported entry from
+both Hosts and repeat the affected case. Do not share policy just to reduce
+the line count. Check that neither application imports its peer or plugin
+internals and that the plugin imports neither application implementation.
+Use a rejecting dependency test or an isolated build with the forbidden
+source absent. Keep shared TEST assertions outside application code.
+
+**P4.3d. Bound the adoption claim.**
+
+Record the actual number of installed packages, active contributions,
+simultaneous openings and repeated open and close cycles separately. Reuse
+the [delivery plan](../architecture/plugin-delivery-plan.md) P1.5 limits and
+qualified planner results. For an additional concurrency claim, choose
+the workload, baseline and resource budget before execution. Repeat an
+allowed action, denial and a close under that load. Record observed latency,
+peak resources where measured, leftover subscriptions and the first limit.
+Stop on a wrong result, lost cleanup ownership or exceeded limit. Separate
+catalog rows, GM graph size and active plugin execution. Only the measured
+profile qualifies. Leave larger tiers open without delaying the static pair.
+
+Return distinct results for installed read, write, browser placement,
+revocation, cleanup and reuse. Attach P3.2 and P3.3 only when claiming live
+or data support. A static pass establishes TEST portability for these inputs.
+Product onboarding, stable SPI admission and marketplace work remain separate.
 
 ### P4.4 — A third author uses the public menu contract
 
