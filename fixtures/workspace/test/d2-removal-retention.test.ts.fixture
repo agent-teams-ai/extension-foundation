@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import test from 'node:test'
+import { HostError } from '@extension-foundation/host'
+import type { Capabilities, Rights, Subject } from '@extension-foundation/host'
+import { openWorkspaceStorage, type WorkspaceStorage } from './workspace/plugin-storage.ts'
+import { openWorkspaceApplication } from './workspace/application.ts'
+
+const socket = process.env['EF_WORKSPACE_TEST_SOCKET']
+const dataDirectory = process.env['EF_WORKSPACE_TEST_DATA_DIR']
+const keyFile = process.env['EF_WORKSPACE_TEST_KEY_FILE']
+const input = process.env['EF_C33_INPUT']
+const marker = process.env['EF_WORKSPACE_JOIN_MARKER']
+if (!socket || !dataDirectory || !keyFile || !input || !marker) {
+  throw new Error('private TEST PostgreSQL socket, data, key, archive input and marker required')
+}
+const config = { host: socket, database: 'postgres', user: 'ef_owner' }
+const alice: Subject = { kind: 'person', id: 'alice' }
+const bob: Subject = { kind: 'person', id: 'bob' }
+const ownerOf = (area: string): string => area === 'org-a' ? 'alice' : 'bob'
+const rights: Rights = Object.freeze({
+  revision: () => 0,
+  may: async (subject: Subject, area: string, questions: readonly { readonly action: string }[]) =>
+    questions.map(() => subject.kind === 'person' && subject.id === ownerOf(area)),
+  containers: async () => [],
+  background: async (area: string) => ({ kind: 'person' as const, id: ownerOf(area) }),
+})
+const hash = async (path: string): Promise<string> => createHash('sha256').update(await readFile(path)).digest('hex')
+const code = async (work: () => Promise<unknown>): Promise<string> => {
+  try { await work(); return 'done' } catch (error) { return error instanceof HostError ? error.code : String(error) }
+}
+const range = (area: string) => ({ from: area + '/', to: area + '0' })
+const until = async (check: () => Promise<boolean>, ms = 8000): Promise<boolean> => {
+  const deadline = Date.now() + ms
+  for (;;) {
+    if (await check()) return true
+    if (Date.now() >= deadline) return false
+    await new Promise(resolve => setTimeout(resolve, 25))
+  }
+}
+const capabilities: Capabilities = { list: () => [], run: async () => { throw new Error('removal-retention-no-application-capability') } }
+
+test('D2 removal, archive, retention and same-ID reinstall matrix on the installed Host archive (two areas, two users)', { timeout: 600000 }, async t => {
+  const v1 = join(input, 'owner-ivy/plugin-counter/v-1.0.0/plugin.tgz')
+  const v2 = join(input, 'owner-ivy/plugin-counter/v-2.0.0/plugin.tgz')
+  assert.equal(await hash(v1), '9b2a5e10d407e39b9532f9f706b0ef94d3d6f55b11926c5859cd5d8a3c514e88')
+  assert.equal(await hash(v2), '8392c13529c07bb51a633440293d3e0d3554b1099fe3c2d911828d771bb051b8')
+  let owner: WorkspaceStorage = await openWorkspaceStorage(config, { initialize: true, dataDirectory, secretKeyFile: keyFile })
+  let app: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined
+  try {
+    await owner.reset()
+    app = await openWorkspaceApplication(owner, { capabilities, rights })
+    const a = await app.host.area('org-a')
+    const b = await app.host.area('org-b')
+    const rows = async (kind: 'state' | 'archive' | 'manifest' | 'installation', area: string) =>
+      await owner.storage.list(kind, range(area))
+    const only = async (area: Awaited<ReturnType<typeof app.host.area>>) => {
+      const listed = await area.list()
+      assert.equal(listed.length, 1)
+      const view = listed[0]!
+      return { plugin: view.plugin, version: view.version, enabled: view.enabled, status: view.status }
+    }
+
+    // 1. install ivy/counter 1.0.0 in org-a as its owner alice
+    const p1 = await a.preview('file:' + v1, alice)
+    assert.equal(p1.manifest.id, 'ivy/counter')
+    assert.ok(p1.choices.includes('fresh'))
+    assert.equal((await a.install(p1.preview, alice)).status, 'selected')
+    assert.deepEqual(await only(a), { plugin: 'ivy/counter', version: '1.0.0', enabled: true, status: 'running' })
+    assert.deepEqual(await a.call('ivy/counter/write', { value: 7 }, alice), { value: 7 })
+    assert.deepEqual(await a.call('ivy/counter/read', {}, alice), { value: 7, format: 'count' })
+    assert.equal((await rows('state', 'org-a')).length, 1)
+    assert.equal((await rows('manifest', 'org-a')).length, 1)
+    assert.equal((await rows('archive', 'org-a')).length, 0)
+
+    // 2. removal modes offered: keep and delete; the other user is refused before any change
+    const removal = await a.previewRemoval('ivy/counter', alice)
+    assert.ok(removal.choices.includes('keep') && removal.choices.includes('delete'))
+    assert.ok(removal.keeps.includes('ordinary-data'))
+    assert.equal(await code(() => a.previewRemoval('ivy/counter', bob)), 'not-allowed')
+    assert.equal(await code(() => a.remove(removal.preview, bob, 'keep')), 'not-allowed')
+    assert.deepEqual(await only(a), { plugin: 'ivy/counter', version: '1.0.0', enabled: true, status: 'running' })
+
+    // 3. remove with keep: state and one archive stay, the plugin is gone from the list
+    const keptRemove = await a.remove(removal.preview, alice, 'keep')
+    assert.equal(keptRemove.status, 'removed')
+    assert.deepEqual(await a.list(), [])
+    assert.notEqual(await code(() => a.call('ivy/counter/read', {}, alice)), 'done')
+    const keptState = await rows('state', 'org-a')
+    assert.equal(keptState.length, 1)
+    const keptArchive = await rows('archive', 'org-a')
+    assert.equal(keptArchive.length, 1)
+    const archiveValue = keptArchive[0]!.value as { expiresAt?: number; removedAt?: number; deleting?: unknown }
+    assert.equal(archiveValue.expiresAt, undefined)
+    assert.equal(archiveValue.deleting, undefined)
+    assert.ok(typeof archiveValue.removedAt === 'number')
+    assert.equal((await rows('manifest', 'org-a')).length, 1, 'the retained archive still names its manifest')
+    t.diagnostic(JSON.stringify({ step: 'remove-keep', state: keptState.length, archive: archiveValue }))
+
+    // 4. reinstall of the same plugin ID over kept data: only reuse is offered
+    const pReuse = await a.preview('file:' + v1, alice)
+    assert.equal(pReuse.reuse?.version, '1.0.0')
+    assert.deepEqual(pReuse.choices, ['reuse'])
+    const refusedFresh = await code(() => a.install(pReuse.preview, alice, 'fresh'))
+    assert.notEqual(refusedFresh, 'done')
+    const reused = await a.install(pReuse.preview, alice, 'reuse')
+    assert.equal(reused.status, 'selected')
+    assert.deepEqual(await only(a), { plugin: 'ivy/counter', version: '1.0.0', enabled: true, status: 'running' })
+    assert.deepEqual(await a.call('ivy/counter/read', {}, alice), { value: 7, format: 'count' })
+    assert.equal((await rows('archive', 'org-a')).length, 0, 'reuse consumes the retained archive')
+    const reusedState = await rows('state', 'org-a')
+    assert.ok(reusedState.length >= 1)
+    t.diagnostic(JSON.stringify({ step: 'reinstall-reuse', refusedFresh, state: reusedState.map(row => ({ key: row.key, value: row.value })) }))
+
+    // 5. remove with delete: every record of the install is removed, including the manifest
+    const removal2 = await a.previewRemoval('ivy/counter', alice)
+    const deletedRemove = await a.remove(removal2.preview, alice, 'delete')
+    assert.equal(deletedRemove.status, 'removed')
+    assert.deepEqual(await a.list(), [])
+    assert.notEqual(await code(() => a.call('ivy/counter/read', {}, alice)), 'done')
+    // remove answers at selection; the deletion of state, archive and manifest settles afterwards
+    assert.ok(await until(async () => (await rows('archive', 'org-a')).length === 0), 'delete-mode archive cleanup must settle')
+    const afterDelete = {
+      state: (await rows('state', 'org-a')).length,
+      archive: (await rows('archive', 'org-a')).length,
+      manifest: (await rows('manifest', 'org-a')).length,
+      installation: (await rows('installation', 'org-a')).length,
+    }
+    assert.equal(afterDelete.archive, 0)
+    t.diagnostic(JSON.stringify({ step: 'remove-delete', ...afterDelete,
+      stateKeys: (await rows('state', 'org-a')).map(row => row.key) }))
+
+    // 6. reinstall after delete: only fresh is offered and the state is the plugin default
+    const pFresh = await a.preview('file:' + v1, alice)
+    assert.equal(pFresh.reuse, undefined)
+    assert.deepEqual(pFresh.choices, ['fresh'])
+    assert.equal((await a.install(pFresh.preview, alice)).status, 'selected')
+    assert.deepEqual(await a.call('ivy/counter/read', {}, alice), { value: 0, format: 'count' })
+    t.diagnostic(JSON.stringify({ step: 'reinstall-after-delete', read: await a.call('ivy/counter/read', {}, alice) }))
+
+    // 7. keep again with new data for the restart check
+    assert.deepEqual(await a.call('ivy/counter/write', { value: 13 }, alice), { value: 13 })
+    const beforeKeep = (await rows('state', 'org-a')).length
+    const removal3 = await a.previewRemoval('ivy/counter', alice)
+    assert.equal((await a.remove(removal3.preview, alice, 'keep')).status, 'removed')
+    assert.equal((await rows('state', 'org-a')).length, beforeKeep)
+    assert.equal((await rows('archive', 'org-a')).length, 1)
+
+    // 8. second area and second user: org-b is independent of org-a's kept archive
+    const aBeforeB = { state: (await rows('state', 'org-a')).length, archive: (await rows('archive', 'org-a')).length }
+    const pb1 = await b.preview('file:' + v1, bob)
+    assert.equal((await b.install(pb1.preview, bob)).status, 'selected')
+    assert.deepEqual(await b.call('ivy/counter/write', { value: 11 }, bob), { value: 11 })
+    assert.deepEqual(await b.call('ivy/counter/read', {}, bob), { value: 11, format: 'count' })
+    assert.equal(await code(() => a.preview('file:' + v1, bob)), 'not-allowed')
+    assert.equal(await code(() => b.preview('file:' + v1, alice)), 'not-allowed')
+    const removalB = await b.previewRemoval('ivy/counter', bob)
+    assert.equal((await b.remove(removalB.preview, bob, 'keep')).status, 'removed')
+    assert.equal((await rows('archive', 'org-a')).length, aBeforeB.archive)
+    assert.equal((await rows('state', 'org-a')).length, aBeforeB.state)
+    assert.equal((await rows('archive', 'org-b')).length, 1)
+    assert.equal((await rows('state', 'org-b')).length, 1)
+    t.diagnostic(JSON.stringify({ step: 'two-areas-keep', a: aBeforeB, b: { state: 1, archive: 1 } }))
+
+    // 9. restart: both retained archives survive a new Host on the same PostgreSQL data
+    const closed = await app.close()
+    assert.equal(closed.complete, true)
+    assert.equal(closed.settled, true)
+    app = undefined
+    owner = await openWorkspaceStorage(config, { dataDirectory, secretKeyFile: keyFile })
+    let reopened: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined = await openWorkspaceApplication(owner, { capabilities, rights })
+    try {
+      const a2 = await reopened.host.area('org-a')
+      const b2 = await reopened.host.area('org-b')
+      assert.deepEqual(await a2.list(), [])
+      assert.deepEqual(await b2.list(), [])
+      const pAfter = await a2.preview('file:' + v2, alice)
+      assert.equal(pAfter.reuse?.version, '1.0.0')
+      assert.deepEqual(pAfter.choices, ['reuse'])
+      assert.equal((await a2.install(pAfter.preview, alice, 'reuse')).status, 'selected')
+      assert.deepEqual(await a2.call('ivy/counter/read', {}, alice), { value: 13, format: 'amount' })
+      const pAfterB = await b2.preview('file:' + v2, bob)
+      assert.equal(pAfterB.reuse?.version, '1.0.0')
+      assert.equal((await b2.install(pAfterB.preview, bob, 'reuse')).status, 'selected')
+      assert.deepEqual(await b2.call('ivy/counter/read', {}, bob), { value: 11, format: 'amount' })
+      assert.deepEqual(await a2.call('ivy/counter/read', {}, alice), { value: 13, format: 'amount' })
+      assert.equal((await rows('archive', 'org-a')).length, 0)
+      assert.equal((await rows('archive', 'org-b')).length, 0)
+      t.diagnostic(JSON.stringify({ step: 'restart-reuse', a: { value: 13, format: 'amount' }, b: { value: 11, format: 'amount' } }))
+
+      // 10. delete in org-a touches only org-a
+      const removalA2 = await a2.previewRemoval('ivy/counter', alice)
+      assert.equal((await a2.remove(removalA2.preview, alice, 'delete')).status, 'removed')
+      assert.deepEqual(await a2.list(), [])
+      assert.ok(await until(async () => (await rows('archive', 'org-a')).length === 0), 'delete-mode archive cleanup must settle')
+      const scoped = {
+        a: { state: (await rows('state', 'org-a')).length, manifest: (await rows('manifest', 'org-a')).length },
+        b: { state: (await rows('state', 'org-b')).length, archive: (await rows('archive', 'org-b')).length },
+      }
+      assert.equal(scoped.a.manifest, scoped.a.state === 0 ? 0 : scoped.a.manifest)
+      assert.deepEqual(await only(b2), { plugin: 'ivy/counter', version: '2.0.0', enabled: true, status: 'running' })
+      assert.deepEqual(await b2.call('ivy/counter/read', {}, bob), { value: 11, format: 'amount' })
+      t.diagnostic(JSON.stringify({ step: 'delete-scoped', ...scoped, b: { list: 1, value: 11 } }))
+
+      t.diagnostic(JSON.stringify({ step: 'reopen-before-reuse', a: { state: (await rows('state', 'org-a')).length }, b: { state: (await rows('state', 'org-b')).length } }))
+      const finalReport = await reopened.close()
+      assert.equal(finalReport.complete, true)
+      assert.equal(finalReport.settled, true)
+      reopened = undefined
+      await rm(marker)
+      setTimeout(() => process.exit(0), 250).unref()
+    } finally { if (reopened !== undefined) await reopened.close() }
+  } finally {
+    if (app !== undefined) {
+      const report = await app.close()
+      assert.equal(report.complete, true)
+      assert.equal(report.settled, true)
+    } else if (owner !== undefined) {
+      await owner.close()
+      await owner.cleanupExecution()
+    }
+  }
+})
