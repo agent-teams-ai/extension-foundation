@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "packageName": "@extension-foundation/artifact-planner",
-  "packageVersion": "0.3.0",
+  "packageVersion": "0.4.0",
   "extractorVersion": "typescript-native/7.0.2",
   "entrypoints": [
     {
