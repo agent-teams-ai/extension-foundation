@@ -55,7 +55,7 @@ cp "$workspace/p42-workspace-runtime.ts.template" "$parent/workspace-app/p42-wor
 cp "$workspace/p43-supervisor-browser.mjs.template" "$parent/p43-supervisor-browser.mjs"
 printf '%s  %s\n' 1e79f5071df399fe3971191c271a9dc5e86d2566205f63ec9b16c043148907bc "$parent/workspace-app/paired-child.ts" \
   b991fe3916fb88df6f53a4d18c1134b8dd1984f6821bd70bf9458634a7744891 "$parent/notes-app/p43-notes-owner.ts" \
-  443efba29b86fafc5350bce280a851ab377548c20aa86953dafbe5e35cd70379 "$parent/p43-supervisor-browser.mjs" | sha256sum -c
+  395a30f0e4f31ff78ad9545397408df253baa270018218152cf16b5d4ce24a6f "$parent/p43-supervisor-browser.mjs" | sha256sum -c
 # 4. Install the pinned runner dependencies and compile the two pinned bundles.
 export TMPDIR="$parent/tmp" PNPM_CONFIG_STORE_DIR="$parent/store" npm_config_cache="$parent/cache/npm" XDG_CACHE_HOME="$parent/cache/xdg"
 (cd "$dev" && pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --strict-peer-dependencies --store-dir="$parent/store")
