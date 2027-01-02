@@ -31,6 +31,7 @@ export function neighbours() {
     diagnostics: unexpected, answer: unexpected, allow: unexpected, revoke: unexpected, trust: unexpected,
     settings: unexpected, saveSettings: unexpected, history: unexpected, objectRemoved: unexpected, objectRenamed: unexpected,
     list: () => Effect.succeed([]),
+    newerVersions: unexpected,
     questions: (by) => Effect.succeed({ items: [], limited: [by.id] }),
     permissions: (_plugin, by) => Effect.succeed({ items: [], grants: [], trusted: [by.id] }),
     readSettings: (_plugin, owner, by) => Effect.succeed({ fields: [], values: { mine: by.id }, origins: {}, expected: owner === "everyone"

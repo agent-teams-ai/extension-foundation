@@ -46,6 +46,10 @@ export function areaCommands(wired: Wired, state: AreaState, gate: Gate, submiss
     ...pluginCommands(wired, state, { gate, changing }, submissions),
     ...permissionCommands(wired, state, { gate, changing }),
     list: () => reading(gate, listPlugins(wired.installations, state)),
+    newerVersions: () => reading(gate, Effect.gen(function* () {
+      const { items } = yield* wired.installations.list(area)
+      return yield* wired.versionPreparation.newer(items)
+    })),
     items: (place) => wired.neighbours.actions.items(area, place),
     call: (operation, input, { by, open, expected }) =>
       reading(gate, callOperation(wired, area, { target: operation, input, by, ...(open === undefined ? {} : { open }), ...(expected === undefined ? {} : { expected }) })),

@@ -101,6 +101,8 @@ export interface Data {
   readonly applicationCollections?: readonly import("../../src/features/actions/index.ts").ApplicationCollection[]
   /** What the source `mem:<plugin>` answers. */
   readonly archives: Map<string, Uint8Array>
+  /** Optional metadata listing for the `mem` source. */
+  readonly versions?: PackageSource["versions"]
 }
 
 export const data = (): Data & { readonly reopenStorage: () => PluginStorage } => {
@@ -123,6 +125,7 @@ export const open = (given: Data): Promise<Host> => {
       }
       return bytes
     },
+    ...(given.versions === undefined ? {} : { versions: given.versions }),
   }
   return openHost({
     storage: given.storage, files: given.files, capabilities: given.capabilities ?? capabilities, sources: [source], rights: given.rights ?? oneOwner(ann.id),
