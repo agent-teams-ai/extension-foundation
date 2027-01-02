@@ -3,7 +3,7 @@
   "id": "carol/rules",
   "version": "1.0.0",
   "title": "Rules",
-  "builtWith": "0.2.0",
+  "builtWith": "0.3.0",
   "contributes": [
     {
       "id": "carol/rules/count",
