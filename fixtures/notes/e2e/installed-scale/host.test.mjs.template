@@ -15,20 +15,23 @@ const maxMs = Number(process.env.EF_SCALE_RUN_BUDGET_MS ?? '1800000')
 const minFree = Number(process.env.EF_SCALE_MIN_FREE_BYTES ?? '3072000000')
 const subject = { kind: 'person', id: 'local' }
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const median = values => { const sorted = [...values].sort((a, b) => a - b); return sorted[Math.floor(sorted.length / 2)] }
 
 test('installed unique plugins each answer one call and the Host settles', async () => {
+  const baselineRss = process.memoryUsage().rss
   assert.ok(manifestPath && dataParent && isAbsolute(manifestPath) && isAbsolute(dataParent), 'absolute input and owned data parent required')
   assert.ok(Number.isSafeInteger(maxMs) && maxMs >= 1000 && maxMs <= 3600000, 'run budget must be 1s..1h')
   assert.ok(Number.isSafeInteger(minFree) && minFree >= 3072000000, 'minimum free space must be at least 3072000000 bytes')
   const input = JSON.parse(await readFile(manifestPath, 'utf8'))
   assert.equal(input.kind, 'synthetic-kit-scale-input')
-  assert.ok(Number.isSafeInteger(input.count) && input.count >= 1 && input.count <= 200)
+  assert.ok(Number.isSafeInteger(input.count) && input.count >= 1 && input.count <= 1000)
   assert.equal(input.entries.length, input.count)
+  const first = input.first ?? 0
   assert.equal(new Set(input.entries.map(entry => entry.id)).size, input.count)
   assert.equal(new Set(input.entries.map(entry => entry.sha256)).size, input.count)
   assert.equal(new Set(input.entries.map(entry => entry.packageDigest)).size, input.count)
   for (const [index, entry] of input.entries.entries()) {
-    const expected = `scale/p${String(index).padStart(4, '0')}`
+    const expected = `scale/p${String(first + index).padStart(4, '0')}`
     assert.equal(entry.id, expected); assert.equal(entry.operation, `${expected}/ping`)
     assert.ok(isAbsolute(entry.archive)); assert.equal(digest(await readFile(entry.archive)), entry.sha256)
   }
@@ -61,11 +64,17 @@ test('installed unique plugins each answer one call and the Host settles', async
     const area = app.area
     assert.equal((await bounded(area.list())).length, 0, 'fixture must start without installed plugins')
     const started = performance.now(), entryHashes = new Set()
+    let commands = 0, schedules = 0, installedCount = 0
     for (const entry of input.entries) {
+      installedCount++
       budget()
       const review = await bounded(area.preview('file:' + entry.archive, subject))
       assert.equal(review.manifest.id, entry.id); assert.equal(review.digest, entry.packageDigest)
       assert.equal((await bounded(area.install(review.preview, subject))).status, 'selected')
+      if (input.profiles === true) {
+        commands += review.manifest.contributes.filter(value => value.target === 'host/commands').length
+        schedules += review.manifest.contributes.filter(value => value.target === 'host/schedule').length
+      }
       const contribution = review.manifest.contributes.find(value => value.id === `${entry.id}/main` && value.target === entry.operation)
       assert.ok(contribution && typeof contribution.file === 'string', 'one declared executable handler required')
       const member = review.manifest.files.find(value => value.path === contribution.file && value.purpose === 'logic')
@@ -75,6 +84,12 @@ test('installed unique plugins each answer one call and the Host settles', async
       assert.ok(new TextDecoder().decode(bytes).includes(entry.id), 'executable must contain its own identity')
       entryHashes.add(member.digest)
       console.log(JSON.stringify({ phase: 'installed', id: entry.id, count: entryHashes.size, elapsedMs: performance.now() - begin }))
+      // The Host keeps at most 256 ephemeral review records, each for 300 s.
+      // A 1,000-package install therefore waits for the issued previews to expire.
+      if (input.profiles === true && installedCount % 250 === 0 && installedCount < input.entries.length) {
+        console.log(JSON.stringify({ phase: 'review-expiry-wait', after: installedCount }))
+        await new Promise(resolve => setTimeout(resolve, 305_000))
+      }
     }
     const installMs = performance.now() - started
     assert.equal(entryHashes.size, input.count, 'each installed handler must have a distinct file identity')
@@ -82,6 +97,52 @@ test('installed unique plugins each answer one call and the Host settles', async
     assert.equal(listed.length, input.count)
     assert.equal(listed.filter(entry => entry.enabled && entry.status === 'running').length, input.count)
     assert.equal(new Set(listed.map(entry => entry.plugin)).size, input.count)
+    if (input.profiles === true) {
+      const connected = input.entries.filter(entry => entry.profile === 'connected').length
+      const scheduled = input.entries.filter(entry => entry.profile === 'scheduled').length
+      const activeEntries = input.entries.filter(entry => entry.profile === 'active')
+      const plain = input.entries.find(entry => entry.profile === 'plain')
+      assert.equal(connected, 200); assert.equal(scheduled, 50); assert.equal(activeEntries.length, 50)
+      assert.equal(commands, connected, 'each connected plugin contributes one host/commands item')
+      assert.equal(schedules, scheduled, 'each scheduled plugin contributes one host/schedule entry')
+      const ready = () => { const items = area.items('host/commands'); assert.equal(items.length, connected); return items }
+      const messageBytes = Buffer.byteLength(JSON.stringify(ready()))
+      assert.ok(messageBytes < 1024 * 1024, 'first page message must stay below 1 MB')
+      let activeCalls = 0
+      for (const entry of activeEntries) {
+        budget()
+        const token = randomUUID()
+        assert.deepEqual(await bounded(area.call(entry.operation, { token }, subject)), { plugin: entry.id, token })
+        activeCalls++
+      }
+      console.log(JSON.stringify({ phase: 'profiles', eligible: listed.length, active: activeCalls, connected, scheduled, watched: connected, messageBytes }))
+      const measure = async work => { const from = performance.now(); await bounded(work()); return performance.now() - from }
+      const callOnce = async entry => { const token = randomUUID(); assert.deepEqual(await area.call(entry.operation, { token }, subject), { plugin: entry.id, token }) }
+      const toggle = async entry => {
+        const current = (await bounded(area.list())).find(view => view.plugin === entry.id)
+        assert.ok(current && current.enabled && current.status === 'running')
+        await bounded(area.disable(entry.id, current.revision, subject))
+        const disabled = await bounded(area.list()).then(list => list.find(view => view.plugin === entry.id))
+        assert.ok(disabled && !disabled.enabled && disabled.status === 'disabled')
+        await bounded(area.enable(entry.id, disabled.revision, subject))
+        const enabled = await bounded(area.list()).then(list => list.find(view => view.plugin === entry.id))
+        assert.ok(enabled && enabled.enabled && enabled.status === 'running')
+      }
+      // Warm-up: one unrecorded round, then 10 recorded rounds of the same operations.
+      await measure(() => ready()); await measure(() => callOnce(activeEntries[0])); await measure(() => toggle(plain))
+      const samples = { ready: [], call: [], toggle: [] }
+      for (let round = 1; round <= 10; round++) {
+        const readyMs = await measure(() => ready())
+        const callMs = await measure(() => callOnce(activeEntries[round % activeEntries.length]))
+        const toggleMs = await measure(() => toggle(plain))
+        samples.ready.push(readyMs); samples.call.push(callMs); samples.toggle.push(toggleMs)
+        console.log(JSON.stringify({ phase: 'measure', round, readyMs, callMs, toggleMs }))
+      }
+      const summary = { readyMs: { median: median(samples.ready), worst: Math.max(...samples.ready) }, callMs: { median: median(samples.call), worst: Math.max(...samples.call) }, toggleMs: { median: median(samples.toggle), worst: Math.max(...samples.toggle) } }
+      assert.ok(summary.readyMs.median <= 100, `place ready list median ${summary.readyMs.median} exceeds 100 ms`)
+      assert.ok(summary.toggleMs.median <= 1000, `disable+enable median ${summary.toggleMs.median} exceeds 1 s`)
+      console.log(JSON.stringify({ phase: 'measured', ...summary, messageBytes, addedRssKiB: Math.round((process.memoryUsage().rss - baselineRss) / 1024) }))
+    }
     const called = performance.now(), results = []
     for (const entry of input.entries) {
       budget()
@@ -97,7 +158,7 @@ test('installed unique plugins each answer one call and the Host settles', async
     const closeMs = performance.now() - closing
     assert.equal(report.complete, true); assert.equal(report.settled, true); assert.deepEqual(report.debts, [])
     app = undefined; budget()
-    console.log(JSON.stringify({ status: 'passed', classification: 'synthetic-installed-scale-test', count: input.count, uniqueEntries: entryHashes.size, uniqueCalls: results.length, installMs, invokeMs, closeMs, totalMs: performance.now() - begin, maxRssKiB: process.resourceUsage().maxRSS, node: process.version, data }))
+    console.log(JSON.stringify({ status: 'passed', classification: 'synthetic-installed-scale-test', count: input.count, uniqueEntries: entryHashes.size, uniqueCalls: results.length, installMs, invokeMs, closeMs, totalMs: performance.now() - begin, maxRssKiB: process.resourceUsage().maxRSS, addedRssKiB: Math.round((process.memoryUsage().rss - baselineRss) / 1024), node: process.version, data }))
   } finally {
     // A deadline rejects the result, but is not permission to abandon admitted work.
     // Keep the original promise and owner until it settles, then close the same Host.

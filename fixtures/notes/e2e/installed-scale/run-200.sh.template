@@ -23,8 +23,8 @@ for dir in "$s/author" "$s/output" "$s/app" "$s/data"; do
 done
 [ "$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)" -ge "$EF_SCALE_MIN_MEM_KIB" ]
 [ "$(df -Pk "$s" | awk 'NR==2 {print $4}')" -ge 3000000 ]
-printf '%s  %s\n' 0d03f60723bc771ea9f7f73d1c14e254bf7f9cf5c9893027c6596158f39fdc0a "$f/author.mjs" | sha256sum -c -
-printf '%s  %s\n' 259d5c4ce95a11da13662e859698d83a3c785a74cfe61e096e5d11210ab04de0 "$f/host.test.mjs" | sha256sum -c -
+printf '%s  %s\n' 5c8d20a3c9e6752da8f46872a900ca7b2583124c8356e53db9fe86d3c4714419 "$f/author.mjs" | sha256sum -c -
+printf '%s  %s\n' d40c635064af7723966e9e59209be93171baffa83255efe0439ba6314a1b4a7c "$f/host.test.mjs" | sha256sum -c -
 printf '%s  %s\n' 22f4d01267a04c4b7447ca05f1ec548f5c5e902bd30534a9f5df528525df64c4 "$s/author/pnpm-lock.yaml" | sha256sum -c -
 printf '%s  %s\n' b01aa3bf73bf65f343c7a905e6ede682f9f7d8694d89624f2457c079d879f130 "$s/app/pnpm-lock.yaml" | sha256sum -c -
 [ "$(node --version)" = v26.12.1 ]

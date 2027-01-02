@@ -1,0 +1,232 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import test from 'node:test'
+import { Client } from 'pg'
+import { HostError, oneOwner } from '@extension-foundation/host'
+import type { Capabilities, Subject } from '@extension-foundation/host'
+import { openWorkspaceStorage } from './workspace/plugin-storage.ts'
+import { openWorkspaceApplication } from './workspace/application.ts'
+
+const socket = process.env['EF_WORKSPACE_TEST_SOCKET']
+const dataDirectory = process.env['EF_WORKSPACE_TEST_DATA_DIR']
+const keyFile = process.env['EF_WORKSPACE_TEST_KEY_FILE']
+const input = process.env['EF_C33_INPUT']
+const marker = process.env['EF_WORKSPACE_JOIN_MARKER']
+if (!socket || !dataDirectory || !keyFile || !input || !marker) {
+  throw new Error('private TEST PostgreSQL socket, data, key, archive input and marker required')
+}
+const config = { host: socket, database: 'postgres', user: 'ef_owner' }
+const admin: Subject = { kind: 'person', id: 'local' }
+const guest: Subject = { kind: 'person', id: 'guest' }
+const hash = async (path: string): Promise<string> => createHash('sha256').update(await readFile(path)).digest('hex')
+const code = async (work: () => Promise<unknown>): Promise<string> => {
+  try { await work(); return 'done' } catch (error) { return error instanceof HostError ? error.code : String(error) }
+}
+
+test('installed Workspace PG lifecycle cohort: install, update, rollback, disable, remove, reuse with refusals and owner loss', { timeout: 240000 }, async t => {
+  const v1 = join(input, 'owner-ivy/plugin-counter/v-1.0.0/plugin.tgz')
+  const v2 = join(input, 'owner-ivy/plugin-counter/v-2.0.0/plugin.tgz')
+  assert.equal(await hash(v1), '9b2a5e10d407e39b9532f9f706b0ef94d3d6f55b11926c5859cd5d8a3c514e88')
+  assert.equal(await hash(v2), '8392c13529c07bb51a633440293d3e0d3554b1099fe3c2d911828d771bb051b8')
+  let owner = await openWorkspaceStorage(config, { initialize: true, dataDirectory, secretKeyFile: keyFile })
+  let app: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined
+  const capabilities: Capabilities = { list: () => [], run: async () => { throw new Error('workspace-lifecycle-no-application-capability') } }
+  const stateRange = { from: 'org-a/', to: 'org-a0' }
+  try {
+    await owner.reset()
+    app = await openWorkspaceApplication(owner, { capabilities, rights: oneOwner(admin.id) })
+    const area = await app.host.area('org-a')
+    const states = async () => (await owner.storage.list('state', stateRange)).map(row => ({ key: row.key, revision: row.revision, value: row.value }))
+    const archived = async () => (await owner.storage.list('archive', stateRange)).length
+    const only = async () => {
+      const listed = await area.list()
+      assert.equal(listed.length, 1)
+      const view = listed[0]!
+      return { plugin: view.plugin, version: view.version, enabled: view.enabled, status: view.status, revision: view.revision }
+    }
+
+    // 1. install
+    const preview1 = await area.preview('file:' + v1, admin)
+    assert.equal(preview1.manifest.id, 'ivy/counter')
+    assert.equal(preview1.manifest.version, '1.0.0')
+    assert.ok(preview1.choices.includes('fresh'))
+    const installed = await area.install(preview1.preview, admin)
+    assert.equal(installed.status, 'selected')
+    const installView = await only()
+    assert.deepEqual(installView, { plugin: 'ivy/counter', version: '1.0.0', enabled: true, status: 'running', revision: installView.revision })
+    assert.deepEqual(await area.call('ivy/counter/write', { value: 7 }, admin), { value: 7 })
+    assert.deepEqual(await area.call('ivy/counter/read', {}, admin), { value: 7, format: 'count' })
+    const installState = await states()
+    assert.equal(installState.length, 1)
+    t.diagnostic(JSON.stringify({ step: 'install', view: installView, state: installState }))
+
+    // refusals: a person without host/manage cannot preview, install, update or disable
+    const preview2 = await area.preview('file:' + v2, admin)
+    assert.equal(await code(() => area.preview('file:' + v2, guest)), 'not-allowed')
+    assert.equal(await code(() => area.install(preview2.preview, guest)), 'not-allowed')
+    assert.equal(await code(() => area.update(preview2.preview, guest)), 'not-allowed')
+    assert.equal(await code(() => area.disable('ivy/counter', installView.revision, guest)), 'not-allowed')
+    assert.equal(await code(() => area.previewRemoval('ivy/counter', guest)), 'not-allowed')
+    assert.deepEqual(await only(), installView)
+    assert.deepEqual(await states(), installState)
+    assert.deepEqual(await area.call('ivy/counter/read', {}, admin), { value: 7, format: 'count' })
+    // Observed boundary: a direct person call of a plugin-owned operation is not asked of
+    // application rights (rightsStep applies to capabilities), so a non-member read succeeds.
+    const guestRead = await code(() => area.call('ivy/counter/read', {}, guest))
+    t.diagnostic(JSON.stringify({ step: 'refused-guest', view: await only(), guestRead }))
+
+    // 2. update with the real state step count -> amount
+    assert.ok(preview2.update !== undefined, 'same id archive must offer an update')
+    assert.ok(preview2.choices.includes('update'))
+    const updated = await area.update(preview2.preview, admin)
+    assert.equal(updated.status, 'selected')
+    const updateView = await only()
+    assert.equal(updateView.version, '2.0.0')
+    assert.equal(updateView.status, 'running')
+    assert.deepEqual(await area.call('ivy/counter/read', {}, admin), { value: 7, format: 'amount' })
+    const updateState = await states()
+    t.diagnostic(JSON.stringify({ step: 'update', view: updateView, state: updateState }))
+
+    // 3. rollback to the previous version
+    const rollback = await area.previewRollback('ivy/counter', admin)
+    assert.equal(rollback.rollback.to, '1.0.0')
+    assert.ok(rollback.choices.includes('keep'))
+    const choice = rollback.choices.includes('before-update') ? 'before-update' : 'keep'
+    const rolled = await area.rollback(rollback.preview, admin, choice)
+    assert.equal(rolled.status, 'selected')
+    const rollbackView = await only()
+    assert.equal(rollbackView.version, '1.0.0')
+    assert.equal(rollbackView.status, 'running')
+    assert.deepEqual(await area.call('ivy/counter/read', {}, admin), { value: 7, format: 'count' })
+    t.diagnostic(JSON.stringify({ step: 'rollback', choice, view: rollbackView, state: await states() }))
+
+    // 4. disable and enable
+    const disabled = await area.disable('ivy/counter', rollbackView.revision, admin)
+    assert.deepEqual(disabled.stopped, ['ivy/counter'])
+    const disableView = await only()
+    assert.equal(disableView.enabled, false)
+    assert.equal(disableView.status, 'disabled')
+    const disabledCall = await code(() => area.call('ivy/counter/read', {}, admin))
+    assert.notEqual(disabledCall, 'done')
+    t.diagnostic(JSON.stringify({ step: 'disable', view: disableView, call: disabledCall }))
+    const enabled = await area.enable('ivy/counter', disableView.revision, admin)
+    assert.deepEqual(enabled.started, ['ivy/counter'])
+    const enableView = await only()
+    assert.equal(enableView.enabled, true)
+    assert.equal(enableView.status, 'running')
+    assert.deepEqual(await area.call('ivy/counter/read', {}, admin), { value: 7, format: 'count' })
+    t.diagnostic(JSON.stringify({ step: 'enable', view: enableView }))
+
+    // 5. remove, keeping ordinary data
+    const beforeRemove = await states()
+    const removal = await area.previewRemoval('ivy/counter', admin)
+    assert.ok(removal.choices.includes('keep') && removal.choices.includes('delete'))
+    assert.ok(removal.keeps.includes('ordinary-data'))
+    const removed = await area.remove(removal.preview, admin, 'keep')
+    assert.equal(removed.status, 'removed')
+    assert.deepEqual(await area.list(), [])
+    const removedCall = await code(() => area.call('ivy/counter/read', {}, admin))
+    assert.notEqual(removedCall, 'done')
+    const keptState = await states()
+    assert.deepEqual(keptState, beforeRemove)
+    assert.ok(await archived() > 0, 'keep must retain the archive')
+    t.diagnostic(JSON.stringify({ step: 'remove-keep', list: await area.list(), state: keptState, archive: await archived(), call: removedCall }))
+
+    // 6. reuse the removed plugin id with its kept data
+    const preview3 = await area.preview('file:' + v2, admin)
+    assert.ok(preview3.reuse !== undefined, 'retained archive must be offered for reuse')
+    assert.equal(preview3.reuse.version, '1.0.0')
+    assert.ok(preview3.choices.includes('reuse'))
+    const reinstalled = await area.install(preview3.preview, admin, 'reuse')
+    assert.equal(reinstalled.status, 'selected')
+    const reuseView = await only()
+    assert.equal(reuseView.version, '2.0.0')
+    assert.equal(reuseView.status, 'running')
+    assert.deepEqual(await area.call('ivy/counter/read', {}, admin), { value: 7, format: 'amount' })
+    const reuseState = await states()
+    t.diagnostic(JSON.stringify({ step: 'reuse', view: reuseView, state: reuseState }))
+
+    // 7. a second PostgreSQL owner is refused while this one lives
+    await assert.rejects(openWorkspaceStorage(config, { dataDirectory }), /workspace-test-owner-busy/)
+    t.diagnostic(JSON.stringify({ step: 'second-owner', refused: 'workspace-test-owner-busy' }))
+
+    // 8. ownership loss: the in-flight write is refused, later writes and calls are refused,
+    // and a successor owner observes the data exactly as it was.
+    const snapshot = await states()
+    const first = snapshot[0]!
+    const inspector = new Client(config)
+    await inspector.connect()
+    try {
+      const active = assert.rejects(owner.holdForTest(15))
+      const lateError = owner.storage.save({ kind: 'state', key: first.key, value: 'late-write-old-owner', expected: first.revision })
+        .then(() => { throw new Error('late write must be refused') }, (error: unknown) => String(error))
+      const deadline = Date.now() + 5000
+      for (;;) {
+        const row = await inspector.query<{ waiting: boolean }>(
+          "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND state='active' AND query LIKE 'SELECT pg_sleep%') AS waiting",
+          [owner.backendPid, owner.applicationName],
+        )
+        if (row.rows[0]?.waiting === true) break
+        if (Date.now() >= deadline) throw new Error('workspace-test-active-query-not-observed')
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+      const terminated = await inspector.query<{ ended: boolean }>(
+        "SELECT pg_terminate_backend(pid) AS ended FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND datname='postgres' AND usename='ef_owner' AND state='active' AND query LIKE 'SELECT pg_sleep%'",
+        [owner.backendPid, owner.applicationName],
+      )
+      assert.equal(terminated.rows[0]?.ended, true)
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        await Promise.race([owner.lost, new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('workspace-test-owner-loss-not-observed')), 5000)
+        })])
+      } finally { if (timer !== undefined) clearTimeout(timer) }
+      await active
+      const lateMessage = await lateError
+      t.diagnostic(JSON.stringify({ step: 'owner-loss-inflight-write', refused: lateMessage }))
+    } finally { await inspector.end() }
+    const lostCall = await code(() => area.call('ivy/counter/write', { value: 99 }, admin))
+    assert.notEqual(lostCall, 'done')
+    t.diagnostic(JSON.stringify({ step: 'owner-loss', call: lostCall }))
+
+    const closed = await app.close()
+    assert.equal(closed.complete, true)
+    assert.equal(closed.settled, true)
+    app = undefined
+    const oldOwner = owner
+    owner = await openWorkspaceStorage(config, { dataDirectory, secretKeyFile: keyFile })
+    const successor = owner
+    let reopened: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined
+    try {
+      const recovered = (await successor.storage.list('state', stateRange)).map(row => ({ key: row.key, value: row.value }))
+      assert.deepEqual(recovered, snapshot.map(row => ({ key: row.key, value: row.value })))
+      await assert.rejects(oldOwner.storage.save({ kind: 'state', key: first.key, value: 'late-with-old-owner', expected: first.revision }), /owner-lost/)
+      reopened = await openWorkspaceApplication(successor, { capabilities, rights: oneOwner(admin.id) })
+      const successorArea = await reopened.host.area('org-a')
+      const list = (await successorArea.list()).map(view => ({ plugin: view.plugin, version: view.version, enabled: view.enabled, status: view.status }))
+      assert.deepEqual(list, [{ plugin: 'ivy/counter', version: '2.0.0', enabled: true, status: 'running' }])
+      assert.deepEqual(await successorArea.call('ivy/counter/read', {}, admin), { value: 7, format: 'amount' })
+      t.diagnostic(JSON.stringify({ step: 'successor', state: recovered, list }))
+      const report = await reopened.close()
+      assert.equal(report.complete, true)
+      assert.equal(report.settled, true)
+      reopened = undefined
+    } finally {
+      if (reopened !== undefined) await reopened.close()
+      await successor.close()
+      await successor.cleanupExecution()
+    }
+    await rm(marker)
+  } finally {
+    if (app !== undefined) {
+      const report = await app.close()
+      assert.equal(report.complete, true)
+      assert.equal(report.settled, true)
+    } else if (owner !== undefined) {
+      await owner.close()
+      await owner.cleanupExecution()
+    }
+  }
+})

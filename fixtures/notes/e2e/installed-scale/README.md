@@ -23,3 +23,16 @@ sh /absolute/private/reviewed-input/run-200.sh
 The runner checks fixture/lock hashes and archive-to-installed bytes, writes per-item author/Host logs and retains the output and data. The Node processes have bounded budgets and per-item free-space checks. On an unresolved startup, pending admitted work or incomplete close, the TEST retains its owner and process: inspect the original run and do not kill it, delete its data or start a duplicate. The fixed output names also intentionally refuse a second invocation in the same scratch. The historical run used separate progress, result, exit and transcript evidence; obtain the original handle and inspect its exit before making a new attempt.
 
 One retained Node 26.12.1 run passed 1/1 with 200 unique archives, 200 running installations before the first call, 200 unique successful calls and a complete, settled Host close. Its Host log SHA-256 is `e595055abdbff20a7f4af71a42d308378c31aae0d5a273e549cc7e1a77ea5e96` and its input manifest SHA-256 is `fcfb8ba761386ba42996dd809432488008da38795b624baeeff23d709e12af74`. This is evidence for that retained installed closure; the prerequisites above are required to reproduce it.
+
+## Formal 1,000-package profile run
+
+`run-1000.sh` is the separate formal-scale recipe. It runs ten author shards of 100 packages in parallel with `EF_SCALE_PROFILES=1`, merges the ten manifests into one 1,000-entry manifest, then runs the same Host test with `EF_SCALE_PROFILES=1`:
+
+- 200 `connected` packages also add a `host/commands` contribution (a browser-facing place item list);
+- 50 `scheduled` packages also add a `host/schedule` contribution (`every: '1h'`, never fired during measurement);
+- 50 `active` packages are invoked once each before measurement;
+- 1,000 packages are installed and must all be `running`.
+
+The test records the place-ready list size in bytes, the added RSS, and after one warm-up round measures ten rounds of the place list (`area.items('host/commands')`), one call and one disable+enable of a plain package; medians and worst values are written to the log. The checks are on the medians: place ready list ≤ 100 ms and disable+enable ≤ 1 s, and the first page message must stay below 1 MB. The recipe is a one-process synthetic Host run: it does not measure the added application start time, a fan-out update affecting 100 dependants, a failed-plugin isolation row, or a browser page. The 200-installed result above, the 1,000-node graph result and this 1,000-installed profile run are three separate results and are not merged into one claim.
+
+The templates changed with this recipe (the `author.mjs` and `host.test.mjs` pins in `run-200.sh` were updated). The earlier 200 result remains attached to the earlier template bytes and is not re-claimed for the new ones.

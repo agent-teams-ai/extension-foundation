@@ -1,0 +1,73 @@
+#!/bin/sh
+# Opt-in TEST only. 1,000 unique installed synthetic packages with configured profiles
+# (200 connected by host/commands, 50 scheduled by host/schedule, 50 active calls),
+# and 10 post-warm-up measurements of the place list, one call and one disable+enable.
+# Run only in the previously prepared private scale-1000 cohort.
+# Never kill an uncertain owner or remove any output after a failure.
+set -eu
+umask 077
+: "${EF_SCALE_RUN_1000:?set EF_SCALE_RUN_1000=1 for the 1,000-plugin TEST}"
+[ "$EF_SCALE_RUN_1000" = 1 ]
+: "${EF_SCALE_ROOT:?absolute path to the prepared private scale-1000 cohort}"
+: "${EF_SCALE_INPUT_SOURCE:?absolute path to the reviewed fixture sources}"
+: "${EF_SCALE_MIN_MEM_KIB:?operator-selected available RAM threshold in KiB}"
+case "$EF_SCALE_ROOT:$EF_SCALE_INPUT_SOURCE" in /*:/*) ;; *) exit 2;; esac
+case "$EF_SCALE_MIN_MEM_KIB" in ''|*[!0-9]*) exit 2;; esac
+[ "$EF_SCALE_MIN_MEM_KIB" -ge 4194304 ]
+s=$(realpath "$EF_SCALE_ROOT")
+f=$(realpath "$EF_SCALE_INPUT_SOURCE")
+[ "$(id -u)" = "$(stat -c %u "$s")" ]
+[ "$(stat -c %a "$s")" = 700 ]
+dev=$(stat -c %d "$s")
+for dir in "$s/author" "$s/output" "$s/app" "$s/data"; do
+  [ ! -L "$dir" ] && [ "$(realpath "$dir")" = "$dir" ]
+  [ "$(stat -c %u "$dir")" = "$(id -u)" ] && [ "$(stat -c %d "$dir")" = "$dev" ]
+done
+[ "$(awk '/MemAvailable:/ {print $2}' /proc/meminfo)" -ge "$EF_SCALE_MIN_MEM_KIB" ]
+[ "$(df -Pk "$s" | awk 'NR==2 {print $4}')" -ge 3000000 ]
+printf '%s  %s\n' 5c8d20a3c9e6752da8f46872a900ca7b2583124c8356e53db9fe86d3c4714419 "$f/author.mjs" | sha256sum -c -
+printf '%s  %s\n' d40c635064af7723966e9e59209be93171baffa83255efe0439ba6314a1b4a7c "$f/host.test.mjs" | sha256sum -c -
+printf '%s  %s\n' 22f4d01267a04c4b7447ca05f1ec548f5c5e902bd30534a9f5df528525df64c4 "$s/author/pnpm-lock.yaml" | sha256sum -c -
+printf '%s  %s\n' b01aa3bf73bf65f343c7a905e6ede682f9f7d8694d89624f2457c079d879f130 "$s/app/pnpm-lock.yaml" | sha256sum -c -
+[ "$(node --version)" = v26.12.1 ]
+[ ! -e "$s/host-1000.log" ] && [ ! -e "$s/app/scale-1000.test.mjs" ] && [ ! -e "$s/merge.json" ]
+TMPDIR=$(mktemp -d "$s/tmp-1000-XXXXXX")
+[ "$(stat -c %d "$TMPDIR")" = "$dev" ] && [ "$(stat -c %a "$TMPDIR")" = 700 ]
+mkdir -m 700 "$TMPDIR/xdg-cache"
+XDG_CACHE_HOME="$TMPDIR/xdg-cache"
+export TMPDIR XDG_CACHE_HOME
+export EF_SCALE_AUTHOR="$s/author" EF_SCALE_OUTPUT="$s/output" EF_SCALE_PROFILES=1 EF_SCALE_MIN_FREE_BYTES=3072000000 EF_SCALE_BUILD_BUDGET_MS=1800000 EF_SCALE_RUN_BUDGET_MS=3600000 EF_SCALE_DATA_PARENT="$s/data"
+# Ten independent authors, 100 packages each, run in parallel; each keeps its own logs.
+shard=0
+while [ "$shard" -lt 10 ]; do
+  EF_SCALE_START=$((shard * 100)) EF_SCALE_COUNT=100 node "$f/author.mjs" > "$s/author-1000-$shard.stdout" 2> "$s/author-1000-$shard.stderr" &
+  shard=$((shard + 1))
+done
+wait
+node - "$s" <<'NODE'
+const fs = require('node:fs')
+const path = require('node:path')
+const root = process.argv[2]
+const shards = []
+for (let index = 0; index < 10; index++) {
+  const line = JSON.parse(fs.readFileSync(path.join(root, `author-1000-${index}.stdout`), 'utf8').trim())
+  if (line.status !== 'prepared' || line.count !== 100) throw new Error(`shard ${index} did not prepare 100 packages`)
+  shards.push(JSON.parse(fs.readFileSync(line.manifest, 'utf8')))
+}
+const entries = shards.flatMap(shard => shard.entries).sort((a, b) => a.id.localeCompare(b.id))
+if (entries.length !== 1000) throw new Error(`merged ${entries.length} packages`)
+for (const [index, entry] of entries.entries()) if (entry.id !== `scale/p${String(index).padStart(4, '0')}`) throw new Error(`unexpected id at ${index}: ${entry.id}`)
+const counts = { connected: 0, scheduled: 0, active: 0, plain: 0 }
+for (const entry of entries) counts[entry.profile] += 1
+if (counts.connected !== 200 || counts.scheduled !== 50 || counts.active !== 50 || counts.plain !== 700) throw new Error('unexpected profile counts: ' + JSON.stringify(counts))
+const merged = { format: 1, kind: 'synthetic-kit-scale-input', count: 1000, first: 0, profiles: true, core: shards[0].core, cli: shards[0].cli, node: shards[0].node, buildMs: Math.max(...shards.map(shard => shard.buildMs)), counts, entries }
+fs.writeFileSync(path.join(root, 'merge.json'), JSON.stringify(merged, null, 2) + '\n', { flag: 'wx' })
+console.log(JSON.stringify({ status: 'merged', manifest: path.join(root, 'merge.json'), counts }))
+NODE
+[ "$(df -Pk "$s" | awk 'NR==2 {print $4}')" -ge 3000000 ]
+cp "$f/host.test.mjs" "$s/app/scale-1000.test.mjs"
+export EF_SCALE_INPUT="$s/merge.json"
+cd "$s/app"
+# The test holds its original owner alive on uncertain startup/cleanup; do not kill it.
+node --test --test-concurrency=1 scale-1000.test.mjs > "$s/host-1000.log" 2>&1
+sha256sum "$s/author-1000-0.stdout" "$s/author-1000-0.stderr" "$s/merge.json" "$s/host-1000.log"
