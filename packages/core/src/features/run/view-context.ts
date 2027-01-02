@@ -129,6 +129,7 @@ export function createViewContext(options: ViewContextOptions): { readonly ctx: 
       get root() { return options.ui.root },
       get styles() { return options.ui.styles },
       get overlay() { return options.ui.overlay },
+      get content() { return options.ui.content },
       place: <I>(element: PageElement, place: Place<I, unknown>, input: I) => options.ui.place(element, place, input),
       open: <I>(place: Place<I, { readonly title: string }>, opened: { readonly as: "window" | "menu" | "panel"; readonly input: I; readonly near?: PageElement }) => {
         if (closed) throw unavailable()

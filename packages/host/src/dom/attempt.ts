@@ -124,9 +124,11 @@ export function attemptView(options: AttemptOptions): () => void {
   try {
     const windows = windowOpener({ document, owner: item.plugin, container: options.element, live,
       ...(page.trusted === undefined ? {} : { trusted: page.trusted }),
+      ...(page.windows === undefined ? {} : { frames: page.windows }),
       draw: windowContent({ document, client, page, report }) })
     attachment = client.view(item, options.input, { root, styles: styleTarget, overlay, theme: page.theme,
-      open: windows.open, place: () => { throw new CallError("unavailable", "never") } })
+      open: windows.open, place: () => { throw new CallError("unavailable", "never") },
+      ...(options.content === undefined ? {} : { content: options.content }) })
     attachment.ctx.signal.addEventListener("abort", cleanup, { once: true })
     if (!trusted()) { fail("error"); return cleanup }
   } catch (error) { report(error); fail("error"); return cleanup }
@@ -203,6 +205,7 @@ export function attemptView(options: AttemptOptions): () => void {
     if (!trusted()) { fail("error"); return }
     components.refresh()
     running = true; stopTimer()
+    try { options.drawn?.() } catch (error) { report(error) }
   }
   void launch().catch((error: unknown) => { report(error); if (!closed) {fail(running ? "component" : "error")} })
   return cleanup

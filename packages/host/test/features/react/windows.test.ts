@@ -7,7 +7,7 @@ import { CallError, type ViewContext } from "@extension-foundation/core/run"
 import { Place } from "../../../src/react/index.ts"
 import { createStyleOwner } from "../../../src/dom/index.ts"
 import type { PluginClient, ViewItem } from "../../../src/client/contracts.ts"
-import { clock, fixture, Failure, item, page, point } from "./support.ts"
+import { clock, fixture, Failure, item, page, plugin, point } from "./support.ts"
 
 const windowPlace = definePoint("acme/one/window", { kind: windowKind, input: Type.Object({ projectId: Type.String() }) })
 const foreignPlace = definePoint("other/two/window", { kind: windowKind, input: Type.Object({ projectId: Type.String() }) })
@@ -238,5 +238,146 @@ test("a menu opens as an auto popover and closes through its handle", async () =
     handle?.close()
     assert.equal(dialogOf('[data-plugin-window-kind="menu"]'), null)
     assert.equal(document.activeElement, button)
+  } finally { await p.close() }
+})
+
+test("a Host question stays above a plugin window opened later and keeps its text and focus", async () => {
+  const { openQuestion } = await import("../../../src/dom/windows.ts")
+  const f = fixture(), time = clock()
+  let handle: WindowHandle | undefined
+  const client: PluginClient = { ...f.client, viewFile: async () => new Uint8Array([1]) }
+  const owner = {
+    styles: createStyleOwner(), timer: time.timer, trusted: (_event: Event) => true, reportError: (_error: unknown) => {},
+    fixture: {
+      allows: () => true,
+      reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+      load: async () => (element: HTMLElement, ctx: ViewContext): void | (() => void) => {
+        if (typeof (ctx.input as { projectId?: unknown }).projectId === "string") { element.textContent = "window content"; return }
+        const button = element.ownerDocument.createElement("button")
+        button.addEventListener("click", () => { handle = ctx.ui.open(windowPlace, { as: "window", input: { projectId: "P7" } }) })
+        element.append(button)
+      },
+    },
+  }
+  f.place("app/main/tabs").write([installed("tab", "view.js")])
+  f.place("acme/one/window").write([{ ...installed("panel", "panel.js"), fields: { title: "History" } }])
+  const p = await page({ client, components: {}, page: owner, failure: Failure }, createElement(Place, { point, input: {} }))
+  await settle()
+  const question = document.createElement("dialog")
+  const input = document.createElement("input")
+  question.append(input)
+  document.body.append(question)
+  let closeQuestion: (() => void) | undefined
+  try {
+    closeQuestion = openQuestion(question)
+    await act(async () => {
+      input.value = "typed"
+      input.dispatchEvent(new window.Event("input", { bubbles: true }))
+    })
+    input.focus()
+    const button = p.container.querySelector<HTMLButtonElement>("button")
+    assert.ok(button)
+    button.focus()
+    trusted(button, "click")
+    await settle()
+    assert.ok(handle)
+    assert.ok(dialogOf(), "the plugin window opened")
+    assert.equal(document.body.lastElementChild, question, "the question is above the window")
+    assert.equal(input.value, "typed", "the text of the question is kept")
+    assert.equal(document.activeElement, input, "the question keeps its focus")
+    press(document.activeElement ?? document, "Escape")
+    assert.ok(dialogOf(), "Escape on the question does not close a plugin window under it")
+    closeQuestion()
+    press(document.activeElement ?? document, "Escape")
+    assert.equal(dialogOf(), null)
+  } finally { closeQuestion?.(); question.remove(); await p.close() }
+})
+
+test("page.windows lets the application draw the frame while the Host owns Escape and closing", async () => {
+  const f = fixture(), time = clock()
+  let handle: WindowHandle | undefined
+  const client: PluginClient = { ...f.client, viewFile: async () => new Uint8Array([1]) }
+  const frames: string[] = []
+  const owner = {
+    styles: createStyleOwner(), timer: time.timer, trusted: (_event: Event) => true, reportError: (_error: unknown) => {},
+    windows: { window: ({ title, content, close }: { readonly title: string; readonly content: HTMLElement; readonly close: () => void }) => {
+      frames.push(title)
+      const frame = document.createElement("section")
+      frame.setAttribute("data-app-frame", title)
+      const shut = document.createElement("button")
+      shut.setAttribute("data-app-close", "")
+      shut.addEventListener("click", () => { close() })
+      frame.append(content, shut)
+      return frame
+    } },
+    fixture: {
+      allows: () => true,
+      reserve: () => ({ release: () => {}, retainUntilRealmRetired: () => {} }),
+      load: async () => (element: HTMLElement, ctx: ViewContext): void | (() => void) => {
+        if (typeof (ctx.input as { projectId?: unknown }).projectId === "string") { element.textContent = "framed content"; return }
+        const button = element.ownerDocument.createElement("button")
+        button.addEventListener("click", () => { handle = ctx.ui.open(windowPlace, { as: "window", input: { projectId: "P7" } }) })
+        element.append(button)
+      },
+    },
+  }
+  f.place("app/main/tabs").write([installed("tab", "view.js")])
+  f.place("acme/one/window").write([{ ...installed("panel", "panel.js"), fields: { title: "History" } }])
+  const p = await page({ client, components: {}, page: owner, failure: Failure }, createElement(Place, { point, input: {} }))
+  await settle()
+  try {
+    const button = p.container.querySelector<HTMLButtonElement>("button")
+    assert.ok(button)
+    button.focus()
+    trusted(button, "click")
+    await settle()
+    assert.deepEqual(frames, ["acme/one/window"])
+    const frame = document.querySelector('[data-app-frame="acme/one/window"]')
+    assert.ok(frame, "the application frame is drawn")
+    assert.match(frame.textContent ?? "", /framed content/u)
+    press(document.activeElement ?? document, "Escape")
+    await Promise.resolve()
+    assert.equal(document.querySelector('[data-app-frame="acme/one/window"]'), null, "Escape closes the top window")
+    assert.equal(document.activeElement, button, "focus returns to the opener")
+    // The frame's own close callback closes through the Host too.
+    trusted(button, "click")
+    await settle()
+    const shut = document.querySelector<HTMLButtonElement>("[data-app-close]")
+    assert.ok(shut)
+    trusted(shut, "click")
+    assert.equal(document.querySelector('[data-app-frame]'), null)
+    assert.ok(handle)
+  } finally { await p.close() }
+})
+
+test("a built-in React view opens a window through ctx.ui.open and the place is drawn in the layer", async () => {
+  const f = fixture(), time = clock()
+  const built = plugin({
+    tab: async () => ({ default: ({ ctx }: { readonly ctx: ViewContext }) => {
+      return createElement("button", { "data-builtin-opener": "",
+        onClick: () => { ctx.ui.open(windowPlace, { as: "window", input: { projectId: "P8" } }) } }, "Open")
+    } }),
+    panel: async () => ({ default: ({ ctx }: { readonly ctx: ViewContext }) =>
+      createElement("strong", { "data-builtin-window": "" }, `inside ${String((ctx.input as { projectId: string }).projectId)}`) }),
+  })
+  f.place("app/main/tabs").write([{ ...item("tab"), views: [{ web: "view.js", styles: "shared" as const, html: false }] }])
+  f.place("acme/one/window").write([{ ...item("panel"), fields: { title: "History" } }])
+  const p = await page({ client: f.client, components: {}, timer: time.timer,
+    builtIn: [{ plugin: built, version: "1.0.0", digest: "sha256:one" }],
+    page: { styles: createStyleOwner(), reportError: () => {}, trusted: () => true },
+    failure: Failure }, createElement(Place, { point, input: {} }))
+  await settle()
+  try {
+    const opener = p.container.querySelector<HTMLElement>("[data-builtin-opener]")
+    assert.ok(opener, "the built-in view drew its button")
+    opener.focus()
+    await act(async () => { trusted(opener, "click") })
+    await settle()
+    const shown = document.querySelector("[data-plugin-window]")
+    assert.ok(shown, "the window element is drawn")
+    assert.match(shown.textContent ?? "", /inside P8/u)
+    await act(async () => { press(document.activeElement ?? document, "Escape") })
+    assert.equal(document.querySelector("[data-plugin-window]"), null, "Escape closes the built-in view's window")
+    assert.equal(document.activeElement, opener, "focus returns to the built-in opener")
   } finally { await p.close() }
 })
