@@ -67,13 +67,30 @@ printf '%s\n' 'import { compileP42Bundles } from "./e2e/p42-runner.ts"' \
   'await writeFile("bundles/frame.js", bundles.frameScript, { mode: 0o600 })' > "$dev/build-bundles.mjs"
 (cd "$dev" && node build-bundles.mjs)
 rm -f "$dev/build-bundles.mjs"
-# 5. Run one fresh two-process browser pair. The supervisor retains uncertain owners.
+# 5. Stage the reviewed Workspace outer owner with its pinned relative import closure.
+qual="$parent/qualification"
+test ! -e "$qual" && test ! -L "$qual"
+mkdir -m 700 "$qual" "$qual/tests" "$qual/tests/qualification" "$qual/tests/qualification/artifact" "$qual/tests/fixtures" "$qual/tests/fixtures/packaged-artifact"
+cp "$repo/package.json" "$qual/package.json"
+cp "$repo/tests/qualification/artifact/workspace-paired-owner.ts" "$repo/tests/qualification/artifact/workspace-paired-channel.ts" \
+  "$repo/tests/qualification/artifact/project-postgres.ts" "$repo/tests/qualification/artifact/project-packet.ts" \
+  "$repo/tests/qualification/artifact/native-tools.ts" "$repo/tests/qualification/artifact/author-project.ts" \
+  "$qual/tests/qualification/artifact/"
+cp "$repo/tests/fixtures/packaged-artifact/project-kit-profile.ts" "$repo/tests/fixtures/packaged-artifact/title-kit-profile.ts" \
+  "$qual/tests/fixtures/packaged-artifact/"
+mkdir -m 700 "$qual/deps"
+printf '{"name":"p43-owner-deps","private":true,"type":"module"}\n' > "$qual/deps/package.json"
+(cd "$qual/deps" && pnpm add --ignore-scripts --ignore-pnpmfile --strict-peer-dependencies --store-dir="$parent/store" --save-exact yaml@2.9.0 node-or-bun@0.3.0)
+cp -a "$qual/deps/node_modules" "$qual/node_modules"
+printf '%s  %s\n' c9c9b9ece192c80048110835b73d662902d00f2b0c37f6e2cdaff8fdd209a30e "$qual/package.json" \
+  88bdb65f364ad05c29b950cf093bb9adda76cebca1f8705626de9d699dbcbd86 "$qual/tests/qualification/artifact/workspace-paired-owner.ts" | sha256sum -c
+# 6. Run one fresh two-process browser pair. The supervisor retains uncertain owners.
 mkdir -m 700 "$parent/pair-runs"
 export P43_TEST_ONLY=1 P43_SCRATCH_PARENT="$parent/pair-runs"
 export P43_BOB_ARCHIVE="$parent/input/bob.plugin.tgz"
 export P43_NOTES_SCRIPT="$parent/notes-app/p43-notes-owner.ts"
 export P43_NOTES_SCRIPT_SHA256=b991fe3916fb88df6f53a4d18c1134b8dd1984f6821bd70bf9458634a7744891
-export P43_WORKSPACE_SCRIPT="$repo/tests/qualification/artifact/workspace-paired-owner.ts"
+export P43_WORKSPACE_SCRIPT="$qual/tests/qualification/artifact/workspace-paired-owner.ts"
 export P43_WORKSPACE_SCRIPT_SHA256=88bdb65f364ad05c29b950cf093bb9adda76cebca1f8705626de9d699dbcbd86
 export P43_P42_RUNNER="$dev/e2e/p42-runner.ts" P43_P42_LOADER="$dev/shared/p42-verified-loader.mjs"
 export P43_P42_BUNDLE_DIR="$dev/bundles" P43_P42_OBSERVER="$dev/e2e/p43-browser.mjs" P43_P42_DEV_ROOT="$dev"
