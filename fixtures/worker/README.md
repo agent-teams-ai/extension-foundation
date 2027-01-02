@@ -83,3 +83,19 @@ Connection protocol (`area.connect` + closed message envelope):
   not isolation of arbitrary code; the worker and reader plugins share the application process.
   A violation of filesystem, network, memory or loop limits is not tested here and must not be
   inferred from this table.
+
+## Recorded run
+
+Run on `workers-fsn1-01` at `/srv/workers/adhoc/iliya/olda52-e2-20270102-d31149`
+with Node 26.12.1, `EF_WORKER_SCRATCH=$SCRATCH/run`, exit 0. Files with SHA-256:
+
+- `receipt.json` `aa55f41644ae1c5381d81912f105ebbae03660e25ab61238348a90e0240d553a`
+- `witness.log` `2c1aba526147af030293a1e67d68bbbef009d7c160536e5d35ea6310f36cc9f6`
+- `provenance/provenance.json` `9c505dfaa4b5b9e6dbe37ce1aa8500926629b7686ba4990e31eb939439067783`
+- packed archives: `worker.tgz` `41e26e8d768e9b2e98f3c2b363e2e8947a410d770612a32b8403523b01f479f8`,
+  `reader-bad.tgz` `e8d85b994c22cd2d76c18aa27c0d642468f364ac6a7203f8046674f621ce5fdb`,
+  `reader-ok.tgz` `73f84dbad23293b995826e85892ac4fe9a45e7320e48a9ef673356b24d85b0ec`.
+
+Published archives: `core-0.3.0.tgz` `3e29fae42d7837439514d09d26af44d580b11714d06b64960b25328d48b5e6d1`
+(220 files), `host-0.3.0.tgz` `a9b6ca3dbc6c7dc29269ba694df8215f11ea0b975933abf34d0bf680c0528168` (2338 files);
+both registry integrity values matched the downloaded bytes and the installed tree.
