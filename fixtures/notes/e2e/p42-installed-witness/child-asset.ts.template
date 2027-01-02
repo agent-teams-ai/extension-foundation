@@ -1,0 +1,108 @@
+import { reportError } from './diagnostics.ts'
+import type { ClaimFacet } from '@extension-foundation/host'
+import { createClaimFrameReceiver, type ClientDigest } from '@extension-foundation/host/client'
+
+type ChildAssets = Omit<ClaimFacet, 'issue'> & {
+  readonly issue: (view: number, part: 'web' | 'style') => ReturnType<ClaimFacet['issue']>
+}
+/** Supplied only by the trusted application owner; never serialized to a page. */
+interface Child {
+  readonly current: () => boolean
+  readonly assets: ChildAssets
+}
+interface Reservation { readonly release: () => void }
+interface Options {
+  readonly child: Child
+  readonly phase?: (value: string) => void
+  readonly onWriterRejected?: (error: unknown) => void
+  readonly signal: AbortSignal
+  readonly expected: { readonly size: number; readonly fileDigest: string }
+  readonly crypto: ClientDigest
+  readonly parserBytes: number
+  /** The caller owns this separate retained copy until actual physical retirement. */
+  readonly reserveCopy: (bytes: number) => Reservation | undefined
+  /** Must be the actual private writer owner's retirement signal, not renderer ACK. */
+  readonly onRetired: (listener: () => void) => () => void
+}
+const unavailable = () => new Error('p42-child-asset-unavailable')
+
+/**
+ * Receive one verified web asset into the trusted owner. The claim never leaves
+ * this closure. The caller must check current again at delivery/mount, and owns
+ * the returned reservation until the actual retained copy has retired.
+ * This does not prove renderer or plugin-realm physical retirement.
+ */
+export async function receiveChildWeb(options: Options): Promise<{ readonly bytes: Uint8Array; readonly reservation: Reservation }> {
+  const { child, signal, expected } = options
+  if (signal.aborted || !child.current() || !Number.isSafeInteger(expected.size) || expected.size < 0 || !/^sha256:[a-f0-9]{64}$/u.test(expected.fileDigest)) throw unavailable()
+  let token: string | undefined
+  let stopped = false
+  let stopFailure: unknown
+  let reservation: Reservation | undefined
+  let transferred = false
+  let receiver: ReturnType<typeof createClaimFrameReceiver> | undefined
+  let failure: unknown
+  let failed = false
+  const stop = (): void => {
+    if (token === undefined || stopped) return
+    stopped = true
+    try { child.assets.stop(token) } catch (error) { stopFailure = error }
+  }
+  signal.addEventListener('abort', stop, { once: true })
+  try {
+    options.phase?.('claim-issue-start')
+    const receipt = await child.assets.issue(0, 'web')
+    options.phase?.('claim-issue-done')
+    token = receipt.claim
+    if (signal.aborted || !child.current() || receipt.size !== expected.size || receipt.fileDigest !== expected.fileDigest) throw unavailable()
+    reservation = options.reserveCopy(receipt.size)
+    if (reservation === undefined) throw unavailable()
+    receiver = createClaimFrameReceiver({ parserBytes: options.parserBytes, crypto: options.crypto, expected: receipt })
+    const frameReceiver = receiver
+    let bytes: Uint8Array | undefined
+    options.phase?.('claim-consume-start')
+    await child.assets.consume(receipt.claim, {
+      onRetired: options.onRetired,
+      sendFrame: async text => {
+        try {
+        const frame: unknown = JSON.parse(text)
+        if (frame === null || typeof frame !== 'object' || !('kind' in frame)) throw unavailable()
+        if (frame.kind === 'asset-frame') {
+          options.phase?.('claim-frame')
+          // ACK only a frame the private owner has verified/accepted. Even if the
+          // source just retired, settle that dispatched frame without delivering it.
+          const accepted = await frameReceiver.frame(text)
+          child.assets.ack(receipt.claim, accepted.offset)
+          if (signal.aborted || !child.current()) throw unavailable()
+          return
+        }
+        if (frame.kind === 'asset-complete') {
+          if (signal.aborted || !child.current()) throw unavailable()
+          bytes = frameReceiver.complete(text)
+          return
+        }
+        throw unavailable()
+        } catch (error) { options.onWriterRejected?.(error); throw error }
+      },
+    })
+    if (signal.aborted || !child.current() || bytes === undefined || stopFailure !== undefined) throw unavailable()
+    transferred = true
+    return { bytes, reservation }
+  } catch (error) {
+    failed = true; failure = error; reportError('receiver-work', error)
+  } finally {
+    signal.removeEventListener('abort', stop)
+    if (!transferred) stop()
+    const cleanup: unknown[] = []
+    if (stopFailure !== undefined) cleanup.push(stopFailure)
+    if (receiver !== undefined) { try { await receiver.close() } catch (error) { cleanup.push(error) } }
+    if (!transferred && reservation !== undefined) { try { reservation.release() } catch (error) { cleanup.push(error) } }
+    for (const error of cleanup) reportError('receiver-cleanup', error)
+    if (cleanup.length > 0) {
+      if (failed) throw new AggregateError([failure, ...cleanup], 'p42-child-asset-cleanup-failed')
+      throw new AggregateError(cleanup, 'p42-child-asset-cleanup-failed')
+    }
+  }
+  if (failed) throw failure
+  throw unavailable()
+}

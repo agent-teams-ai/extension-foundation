@@ -1,0 +1,40 @@
+/**
+ * TEST-only, non-authoritative data projection. Input must be the current
+ * app-owned Host ChildOpening; no reference or claim is returned. The caller
+ * rechecks that same opening before and after asynchronous read/delivery.
+ */
+interface Child { readonly presentation: unknown; readonly input: unknown; readonly current: () => boolean }
+const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' &&
+  !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
+const fields = (value: unknown, names: readonly string[]): value is Record<string, unknown> => {
+  if (!record(value)) return false
+  const descriptors = Object.getOwnPropertyDescriptors(value)
+  const keys = Reflect.ownKeys(value)
+  return keys.length === names.length && names.every(name => Object.hasOwn(descriptors, name) && 'value' in descriptors[name]!)
+}
+const digest = 'sha256:fc5a998122ef413c4f2e490598c1da5573a83d734a75066ffafd9fe77f672916'
+const web = 'views/risk.1.web.js'
+const unavailable = () => new Error('p42-child-projection-unavailable')
+
+export function projectCarol(child: Child) {
+  if (!child.current()) throw unavailable()
+  const presentation = child.presentation, input = child.input
+  if (!fields(presentation, ['id', 'contribution', 'plugin', 'version', 'digest', 'pluginTitle', 'fields', 'uses', 'views']) ||
+      typeof presentation.id !== 'string' || presentation.id !== 'carol/rules/risk' ||
+      presentation.contribution !== 'carol/rules/risk' || presentation.plugin !== 'carol/rules' || presentation.version !== '1.0.0' ||
+      presentation.digest !== digest || presentation.pluginTitle !== 'Rules' ||
+      !fields(presentation.fields, ['title']) || presentation.fields.title !== 'Risk' ||
+      !Array.isArray(presentation.uses) || presentation.uses.length !== 0 ||
+      !Array.isArray(presentation.views) || presentation.views.length !== 1 ||
+      !fields(presentation.views[0], ['web', 'styles', 'html']) || presentation.views[0].web !== web ||
+      presentation.views[0].styles !== 'shared' || presentation.views[0].html !== false ||
+      !fields(input, ['entryId']) || input.entryId !== 'latest') throw unavailable()
+  if (!child.current()) throw unavailable()
+  return Object.freeze({
+    presentation: Object.freeze({ id: presentation.id, contribution: presentation.contribution, plugin: presentation.plugin,
+      version: presentation.version, digest: presentation.digest, pluginTitle: presentation.pluginTitle,
+      fields: Object.freeze({ title: presentation.fields.title }), uses: Object.freeze([]),
+      views: Object.freeze([Object.freeze({ web: presentation.views[0].web, styles: presentation.views[0].styles, html: presentation.views[0].html })]) }),
+    input: Object.freeze({ entryId: input.entryId }),
+  })
+}

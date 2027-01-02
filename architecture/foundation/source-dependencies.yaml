@@ -268,6 +268,23 @@ boundaries:
         - "@extension-foundation/host"
       runtimeReferences:
         - dynamic
+  - id: repository.fixture-notes.e2e.p42-verified-loader
+    dependencyMode: development
+    roots:
+      - fixtures/notes/e2e/p42-shared-runner/p42-verified-loader.mjs
+    entrypoints:
+      - fixtures/notes/e2e/p42-shared-runner/p42-verified-loader.mjs
+    allow:
+      boundaries: []
+      builtins:
+        - node:crypto
+        - node:fs
+        - node:fs/promises
+        - node:path
+        - node:url
+      packages: []
+      runtimeReferences:
+        - dynamic
   - id: repository.fixture-notes.e2e
     dependencyMode: development
     roots:
@@ -1939,6 +1956,7 @@ boundaries:
       - packages/host/src/composition
     entrypoints:
       - packages/host/src/composition/area-connection.ts
+      - packages/host/src/composition/testing-opening.ts
       - packages/host/src/composition/close-host.ts
       - packages/host/src/composition/host-inputs.declaration.ts
       - packages/host/src/composition/instance-factory.declaration.ts
@@ -2439,10 +2457,12 @@ boundaries:
       - packages/host/src/features/commands/contracts/connection.ts
       - packages/host/src/features/commands/contracts/review-access.ts
       - packages/host/src/features/commands/composition/commands.contracts.ts
+      - packages/host/src/features/commands/composition/view-items.ts
       - packages/host/src/features/commands/composition/commands.declaration.ts
       - packages/host/src/features/commands/composition/commands.group.ts
       - packages/host/src/features/commands/composition/commands.module.ts
       - packages/host/src/features/commands/domain/operation.ts
+      - packages/host/src/features/commands/domain/missing.ts
       - packages/host/src/features/commands/application/use-cases/read-operation.ts
       - packages/host/src/features/commands/application/records/reviews.ts
       - packages/host/src/features/commands/application/use-cases/reject-install.ts
@@ -2568,6 +2588,7 @@ boundaries:
       - packages/host/src/features/connections/composition/connections.module.ts
       - packages/host/src/features/connections/composition/refusal.ts
       - packages/host/src/features/connections/composition/sources.ts
+      - packages/host/src/features/connections/composition/connections-of.ts
     allow:
       boundaries:
         - package.extension.host.feature.commands
@@ -2645,6 +2666,7 @@ boundaries:
     dependencyMode: runtime
     roots:
       - packages/host/src/dom/testing/index.ts
+      - packages/host/src/dom/testing/data-only-child.ts
       - packages/host/src/dom/testing/fixtures.ts
       - packages/host/src/dom/testing/flags.ts
       - packages/host/src/dom/testing/inspect.ts
@@ -2656,6 +2678,8 @@ boundaries:
       boundaries:
         - package.extension.core
         - package.extension.host.dom.contracts
+        - package.extension.host.dom
+        - package.extension.host.client
       packages:
         - "@extension-foundation/core"
       builtins: []
@@ -2710,6 +2734,7 @@ boundaries:
       - packages/host/src/client/typed-text.ts
       - packages/host/src/client/views.ts
     entrypoints:
+      - packages/host/src/client/views.ts
       - packages/host/src/client/contracts.ts
       - packages/host/src/client/connection.ts
       - packages/host/src/client/index.ts
@@ -3826,6 +3851,7 @@ boundaries:
       boundaries:
         - package.extension.host.react
         - package.extension.host.dom
+        - package.extension.host.dom-testing
         - package.extension.host.client
         - package.extension.core
       packages:

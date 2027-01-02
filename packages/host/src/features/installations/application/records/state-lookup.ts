@@ -61,7 +61,8 @@ const manifestOf = (states: States, ref: StateRef): Effect.Effect<{ readonly man
 export const findState = (states: States, ref: StateRef): Effect.Effect<StateTarget, StorageFailure | ValueFailure> =>
   Effect.gen(function* () {
     const { manifest, installation } = yield* manifestOf(states, ref)
-    if (ref.installation !== undefined && (ref.installation.installationId !== installation.installationId || ref.installation.data !== installation.data)) {
+    if (ref.installation !== undefined && (ref.installation.installationId !== installation.installationId ||
+      ref.installation.generationId !== installation.generationId || ref.installation.data !== installation.data)) {
       return yield* states.records.failures.value(ref.state, ["installation changed"])
     }
     const declared = manifest.state.find((state) => state.id === ref.state)

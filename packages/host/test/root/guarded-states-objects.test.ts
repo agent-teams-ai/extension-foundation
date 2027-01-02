@@ -91,7 +91,7 @@ test("the rights are asked about the object that the states really name for a re
   const program = Effect.gen(function* () {
     const { feature: { installations, guarded } } = yield* Roots
     const created = yield* installations.create(installation("acme/notes"), manifest)
-    const bound = { ...tally, installation: { installationId: created.installationId, data: created.data } }
+    const bound = { ...tally, installation: { installationId: created.installationId, generationId: created.generationId, data: created.data } }
     yield* guarded.write(bound, { value: 3, activity: "a1" })
     const read = guarded.readForeign("team", caller, { state: tally.state, itemKey: tally.itemKey }, cause)
     const ownRead = guarded.read(bound)

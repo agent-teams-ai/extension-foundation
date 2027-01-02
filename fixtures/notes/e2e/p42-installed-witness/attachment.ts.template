@@ -1,0 +1,104 @@
+import { Effect } from 'effect'
+import { reportError } from './diagnostics.ts'
+import type { OpeningOwner } from '@extension-foundation/host/testing'
+import type { ClientDigest } from '@extension-foundation/host/client'
+import { projectCarol } from './carol-projection.ts'
+import { receiveChildWeb } from './child-asset.ts'
+
+/** One instance belongs to one authenticated, already-bound app attachment.
+ * Requests are untrusted data; the Host chooses and checks the real source. */
+export function p42Attachment(options: {
+  owner: OpeningOwner
+  phase: (value: string) => void
+  crypto: ClientDigest
+  reserveCopy: (bytes: number) => { release(): void } | undefined
+  onRetired: (listener: () => void) => () => void
+  onRevoked: () => void
+  holdFrame?: () => Promise<void>
+}) {
+  const abort = new AbortController()
+  type Child = Parameters<typeof projectCarol>[0] & Parameters<typeof receiveChildWeb>[0]['child'] & { readonly signal: AbortSignal; close(): Promise<void> }
+  let child: Child | undefined
+  let acquisition: Promise<void> | undefined
+  let pending = false
+  let work: Promise<unknown> | undefined
+  let stopped = false
+  let copy: { release(): void } | undefined
+  let bytes: Uint8Array | undefined
+  let writerRefused = false, fenceSettled = false
+  const unavailable = () => new Error('p42-attachment-unavailable')
+  const current = () => !stopped && options.owner.connectionOpen() && child?.current() === true
+  function open(point: unknown, input: unknown) {
+    if (pending || stopped || child !== undefined || point !== 'bob/history/entry-panels' ||
+      input === null || typeof input !== 'object' || Array.isArray(input) ||
+      Object.getPrototypeOf(input) !== Object.prototype || Reflect.ownKeys(input).length !== 1 ||
+      Object.getOwnPropertyDescriptor(input, 'entryId')?.value !== 'latest') throw unavailable()
+    pending = true
+    const operation = (async () => {
+    try {
+      options.phase('child-open-start')
+      const acquired = Effect.runPromise(options.owner.openChild('bob/history/entry-panels', { entryId: 'latest' }, 'carol/rules/risk'))
+      acquisition = acquired.then(opened => { child = opened })
+      void acquisition.catch(() => {}) // observed immediately; close still awaits the original result
+      const opened = await acquired
+      child = opened
+      options.phase('child-open-done')
+      opened.signal.addEventListener('abort', options.onRevoked, { once: true })
+      if (opened.signal.aborted) options.onRevoked()
+      if (!current()) throw unavailable()
+      options.phase('projection-start')
+      const publicData = projectCarol(opened)
+      options.phase('projection-done')
+      const readChild = options.holdFrame === undefined ? opened : {
+        current: opened.current,
+        assets: { ...opened.assets, consume: (claim: string, writer: Parameters<typeof opened.assets.consume>[1]) =>
+          opened.assets.consume(claim, { ...writer, sendFrame: async text => {
+            const value: unknown = JSON.parse(text)
+            if (value !== null && typeof value === 'object' && 'kind' in value && value.kind === 'asset-frame') await options.holdFrame!()
+            await writer.sendFrame(text)
+          } }) },
+      }
+      const received = await receiveChildWeb({ child: readChild, signal: abort.signal,
+        phase: options.phase, onWriterRejected: error => {
+          reportError('writer-refusal', error)
+          if (abort.signal.aborted && !opened.current() && error instanceof Error && error.message === 'p42-child-asset-unavailable') writerRefused = true
+        }, expected: { size: 79, fileDigest: 'sha256:16993949c6d7360e2e6bec98320c0ba2cc4cebcad271e1bf48f4ef2341c0d860' },
+        // The pinned Host receiver reserves 11,092,158 bytes even for this 79-byte file;
+        // 12 MiB is a bounded allowance for this single synthetic fixture.
+        crypto: options.crypto, parserBytes: 12 * 1024 * 1024, reserveCopy: options.reserveCopy, onRetired: options.onRetired })
+      copy = received.reservation; bytes = received.bytes
+      if (!current()) throw unavailable()
+      return { ...publicData, bytes }
+    } finally { pending = false }
+    })()
+    work = operation
+    return operation
+  }
+  let closed: Promise<void> | undefined
+  function close(): Promise<void> {
+    stopped = true
+    abort.abort()
+    closed ??= (async () => {
+      // Start the Host fence as soon as acquisition produces a child; do not
+      // wait for issue/consume to finish before closing that scope.
+      const fence = (async () => {
+        try { await acquisition } catch { return }
+        if (child !== undefined) {
+          child.signal.removeEventListener('abort', options.onRevoked)
+          await child.close()
+        }
+      })()
+      const outcomes = await Promise.allSettled([fence, work])
+      fenceSettled = outcomes[0]?.status === 'fulfilled'
+      outcomes.forEach((outcome, index) => { if (outcome.status === 'rejected') reportError(index === 0 ? 'child-fence' : 'child-work', outcome.reason) })
+      const failures = outcomes.flatMap(outcome => outcome.status === 'rejected' ? [outcome.reason] : [])
+      if (failures.length !== 0) throw new AggregateError(failures, 'p42-attachment-close-failed')
+    })()
+    return closed
+  }
+  /** Caller invokes only after it has disposed all retained application copies.
+   * This says nothing about a browser realm or plugin retirement. */
+  function releaseOwnerCopy() { bytes = undefined; copy?.release(); copy = undefined }
+  const hostCurrent = () => child?.current() === true
+  return { open, current, hostCurrent, close, releaseOwnerCopy, fenceSettled: () => fenceSettled, writerRefused: () => writerRefused }
+}

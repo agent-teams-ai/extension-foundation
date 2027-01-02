@@ -1103,7 +1103,7 @@ kernel is not selected and no second lifetime owner is introduced.
 The Host's `commands` revision 11, `calls` revision 5 and `actions`
 revision 8 modules carry an optional
 canonical input/output shape from a typed application call to the same captured
-operation generation. The shape is descriptive compatibility, not authorization. Actions revision 8 and Calls revision 5 reject older incompatible contracts; Running retains the reviewed collection revision 6.
+operation generation. The shape is descriptive compatibility, not authorization. Actions revision 8 and Calls revision 6 reject older incompatible contracts; Running retains the reviewed collection revision 6.
 The existing Host owns permissions, object policy, generation admission and
 cleanup; native Effect remains the executor, and no new resource owner or dynamic
 lifecycle mechanism is introduced. The raw string/JSON path remains available.
@@ -1205,3 +1205,7 @@ disposer; bounded cancellation of startup is not claimed.
 ### TEST-scoped application view opening
 
 Commands revision 12 and Connections revision 5 add a narrow, trusted application opening for one unmapped add-view on an installed place. The Commands owner resolves the active contribution and the place owner's input schema; the connection owner retains the validated, detached input and one monotonic application authority check for that connection. The same native Effect connection scope owns the reference and its subscriptions. The application aborts its signal when it revokes the scoped read and clears its own privileged cache through the supplied callback; this does not close the view or connection. Closing a connection detaches only its own listener. The callback cannot erase arbitrary copies retained by a plugin. Ordinary listings have no retained input and cannot satisfy object-bound calls. The application remains responsible for selecting and authorizing the object, and no client input confers authority. These are synthetic TEST boundaries, not a product SPI or rollout. Revision rejecting probes cover the prior Commands and Connections shapes.
+
+The connection owns one native Effect scope; each admitted watch, ask and asset request forks its own child scope. Stop fences that request before observing its close, while connection close fences all requests and retains the parent until their native finalizers settle. A timeout or failed cleanup remains debt, not proof of physical release. This server-side scope tree does not establish nested-view admission, renderer settlement, or a trusted renderer acknowledgement.
+
+Commands revision 14 and Connections revision 11 add an internal trusted-composition carrier for an already admitted connection opening. It resolves the exact live parent generation, accepts only its declared panel point and schema-valid input, and rechecks parent and child sources after asynchronous work. The Host maps detached point input and admits each child under the connection scope with its own source and rights. Calls revision 6 observes retained leases for child call settlement without changing the root owner. The carrier is never a page or plugin wire method; renderer settlement and durable event holds remain separate. Revision probes reject the prior shapes.

@@ -9,7 +9,7 @@ export const resolveState = (states: States, ref: StateRef) => states.custody.sh
   const target = yield* findState(states, ref)
   const object = target.declared.for === "object" ? objectOfKey(target.declared, target.ref.itemKey) : undefined
   if (object !== undefined && "problems" in object) {return yield* states.records.failures.value(ref.state, object.problems)}
-  const installation = Object.freeze({ installationId: target.installation.installationId, data: target.installation.data })
+  const installation = Object.freeze({ installationId: target.installation.installationId, generationId: target.installation.generationId, data: target.installation.data })
   const pinned = Object.freeze({ ...target.ref, key: Object.freeze({ ...target.ref.key }), subject: Object.freeze({ ...target.ref.subject }), installation })
   return { ref: pinned, ...(object === undefined ? {} : { object }) }
 }))

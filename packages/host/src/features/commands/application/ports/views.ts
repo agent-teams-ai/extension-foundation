@@ -10,6 +10,7 @@ export interface ViewSources {
   readonly revocation: (key: { readonly area: string; readonly plugin: string }) => number
   readonly installations: Installations
   readonly running: { readonly observe: (key: { readonly area: string; readonly plugin: string }) => Runtime | undefined }
+  readonly contracts: () => ReadonlyMap<string, string>
   readonly fail: (code: string, retry: ViewFailure["retry"]) => ViewFailure
 }
 export interface StateObserver { readonly value: (value: Json) => void; readonly refused: (failure: ViewFailure) => void }

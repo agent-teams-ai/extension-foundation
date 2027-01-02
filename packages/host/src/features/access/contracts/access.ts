@@ -1,4 +1,4 @@
-import type { EffectKind, Json, ManifestAction, NeedUse } from "@extension-foundation/core"
+import type { EffectKind, Json, ManifestAction, ManifestNeed, NeedUse } from "@extension-foundation/core"
 import type { Effect } from "effect"
 import type { ObjectId } from "../../installations/contracts/object.ts"
 import type { Cause } from "../../plugin-instance/contracts/instance-factory.ts"
@@ -27,7 +27,7 @@ export interface TargetFacts {
   readonly readOnly?: true
   readonly needs: readonly { readonly caller: Caller; readonly use: NeedUse }[]   // of the active handler or replacement
 }
-export interface ContributionFacts { readonly caller: Caller; readonly action: ManifestAction; readonly target: string; readonly uses: readonly NeedUse[] }
+export interface ContributionFacts { readonly caller: Caller; readonly action: ManifestAction; readonly target: string; readonly uses: readonly NeedUse[]; readonly needs?: readonly ManifestNeed[] }
 export interface AccessFacts {
   readonly installations: readonly { readonly plugin: string; readonly installationId: string }[]
   readonly targets: readonly TargetFacts[]; readonly contributions: readonly ContributionFacts[]

@@ -87,7 +87,7 @@ test("facts of the chain", async () => {
     { id: "notes/note-saved", kind: "event", ...plain },
   ])
   const entry = (plugin: string, name: string, action: string, to: string, uses: readonly NeedUse[]) =>
-    ({ caller: caller(plugin, name), action, target: to, uses })
+    ({ caller: caller(plugin, name), action, target: to, uses, needs: [] })
   assert.deepEqual(facts.contributions, [
     entry("acme/projects", "main", "handle", create, [issues]),
     entry("acme/projects", "overview", "add", "acme/projects/tabs", [read]),

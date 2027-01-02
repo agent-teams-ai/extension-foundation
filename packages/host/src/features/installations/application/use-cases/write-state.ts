@@ -27,7 +27,8 @@ const commit = (states: States, target: StateTarget, change: Change, admission: 
     const { key, ref } = target
     const { activity, expected } = change
     const current = yield* findState(states, ref)
-    if (current.key !== key || current.installation.installationId !== target.installation.installationId) {
+    if (current.key !== key || current.installation.installationId !== target.installation.installationId ||
+      current.installation.generationId !== target.installation.generationId) {
       return yield* states.records.failures.value(ref.state, ["state changed"])
     }
     const { declared } = current

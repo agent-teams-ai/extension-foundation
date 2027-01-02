@@ -44,3 +44,5 @@ export async function checkBlocks(create: CreateComponent, press: (key: string) 
   return problems
 }
 export type { Problem } from "./inspect.ts"
+
+export { mountDataOnlyChild } from "./data-only-child.ts"

@@ -238,3 +238,86 @@ test("ordinary draft policy is a copied trusted connection input, never a page a
     yield* Effect.promise(connection.close)
   }), prepared.prepared.layer(Roots)))
 })
+
+test("partially acquired child subscriptions unwind on failure and interruption while the parent stays open", { timeout: 10000 }, async () => {
+  for (const mode of ["failure", "interrupt"] as const) {
+    const fake = neighbours()
+    const entered = Promise.withResolvers<void>()
+    let subscriptions = 0
+    const changes = () => Effect.acquireRelease(Effect.sync(() => { subscriptions += 1; entered.resolve() }),
+      () => Effect.sync(() => { subscriptions -= 1 }))
+    const area = { ...fake.area, openView: () => Effect.succeed(described), changes,
+      nestedItems: () => Effect.succeed({ items: [{ item: described, input: {}, sourceCurrent: () => true }], parentCurrent: () => true }) }
+    const dependencies = { ...fake.dependencies, commands: { ...fake.dependencies.commands, area: () => Effect.succeed(area) },
+      grants: { ...fake.dependencies.grants, changes: () => mode === "failure" ? Effect.die("test-subscription-failure") : Effect.never } }
+    const prepared = await prepareFeature(Effect.succeed(dependencies))
+    assert.equal(prepared.status, "prepared")
+    if (prepared.status !== "prepared") throw new Error("prepare failed")
+    await Effect.runPromise(Effect.provide(Effect.gen(function* () {
+      const { feature } = yield* Roots
+      const signal = new AbortController()
+      let owner: import("../../../src/features/connections/contracts/connections.ts").OpeningOwner | undefined
+      const connection = yield* feature.open("work", { kind: "person", id: "alice" }, () => {}, { openInstance: {
+        place: "a/plugin/point", contribution: described.contribution, target: "a/plugin/run", input: {}, signal: signal.signal,
+        current: () => !signal.signal.aborted, onRevoked: () => {},
+      } }, (value) => { owner = value })
+      assert.ok(owner !== undefined)
+      const child = yield* Effect.forkChild(owner.openChild("a/plugin/point", {}, described.contribution))
+      yield* Effect.promise(() => entered.promise)
+      if (mode === "interrupt") yield* Fiber.interrupt(child)
+      else assert.equal((yield* Fiber.await(child))._tag, "Failure")
+      assert.equal(subscriptions, 0)
+      assert.equal(owner.connectionOpen(), true)
+      yield* Effect.promise(connection.close)
+    }), prepared.prepared.layer(Roots)))
+  }
+})
+
+test("child claims retain exact source and wait for held verified reads on close", { timeout: 10000 }, async () => {
+  const fake = neighbours()
+  const entered = Promise.withResolvers<void>(), release = Promise.withResolvers<void>()
+  let closed = 0, frames = 0, seen: unknown
+  const childItem = { ...described, source: { ...described.source, contribution: "other/plugin/panel", plugin: "other/plugin" }, contribution: "other/plugin/panel" }
+  const area = { ...fake.area, openView: () => Effect.succeed(described),
+    nestedItems: () => Effect.succeed({ items: [{ item: childItem, input: {}, sourceCurrent: () => true }], parentCurrent: () => true }),
+    assetFile: (source: unknown, view: number, part: string) => Effect.sync(() => {
+      seen = { source, view, part }
+      return { packageDigest: `sha256:${"1".repeat(64)}`, path: "child.js", fileDigest: `sha256:${"2".repeat(64)}`, size: 1 }
+    }) }
+  const dependencies = { ...fake.dependencies, commands: { ...fake.dependencies.commands, area: () => Effect.succeed(area) } }
+  const prepared = await prepareFeature(Effect.succeed(dependencies))
+  assert.equal(prepared.status, "prepared")
+  if (prepared.status !== "prepared") throw new Error("prepare failed")
+  try {
+    await Effect.runPromise(Effect.provide(Effect.gen(function* () {
+      const { feature } = yield* Roots
+      const signal = new AbortController()
+      let owner: import("../../../src/features/connections/contracts/connections.ts").OpeningOwner | undefined
+      const assets = { acquire: () => ({ read: async () => { entered.resolve(); await release.promise; return new Uint8Array([1]) }, close: async () => { closed += 1 } }),
+        sendFrame: async () => {}, onRetired: () => () => {} }
+      const connection = yield* feature.open("work", { kind: "person", id: "alice" }, () => {}, { assets, openInstance: {
+        place: "a/plugin/point", contribution: described.contribution, target: "a/plugin/run", input: {}, signal: signal.signal,
+        current: () => !signal.signal.aborted, onRevoked: () => {},
+      } }, (value) => { owner = value })
+      assert.ok(owner !== undefined)
+      const child = yield* owner.openChild("a/plugin/point", {}, childItem.contribution)
+      const receipt = yield* Effect.promise(() => child.assets.issue(0, "web"))
+      assert.deepEqual(seen, { source: childItem.source, view: 0, part: "web" })
+      const consuming = child.assets.consume(receipt.claim, { sendFrame: async () => { frames += 1 }, onRetired: () => () => {} })
+      void consuming.catch(() => {})
+      yield* Effect.promise(() => entered.promise)
+      let settled = false
+      const closing = child.close().then(() => { settled = true })
+      yield* Effect.yieldNow
+      assert.equal(child.current(), false)
+      assert.equal(settled, false)
+      release.resolve()
+      yield* Effect.promise(() => closing)
+      yield* Effect.promise(() => assert.rejects(consuming))
+      assert.equal(closed, 1)
+      assert.equal(frames, 0)
+      yield* Effect.promise(() => assert.rejects(child.assets.issue(0, "web")))
+      yield* Effect.promise(connection.close)
+    }), prepared.prepared.layer(Roots)))
+  } finally { release.resolve() }
+})

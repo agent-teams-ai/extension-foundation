@@ -1,4 +1,4 @@
-import type { EffectKind, Json, ManifestAction, NeedUse } from "@extension-foundation/core"
+import type { EffectKind, Json, ManifestAction, ManifestNeed, NeedUse } from "@extension-foundation/core"
 import type { Effect } from "effect"
 import type { Cause } from "./running.ts"
 
@@ -36,6 +36,7 @@ export interface ContributionFacts {
   readonly action: ManifestAction
   readonly target: string
   readonly uses: readonly NeedUse[]
+  readonly needs?: readonly ManifestNeed[]
 }
 export interface AccessFacts {
   readonly installations: readonly { readonly plugin: string; readonly installationId: string }[]

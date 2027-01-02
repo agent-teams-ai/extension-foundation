@@ -10,6 +10,8 @@ export interface Active {
   terminal?: boolean
 }
 export interface Session {
+  /** Connection-owned parent for native request scopes; never exposed to pages. */
+  readonly scope: Scope.Closeable
   readonly page: Page
   readonly execution: Execution
   readonly active: Map<number, Active>

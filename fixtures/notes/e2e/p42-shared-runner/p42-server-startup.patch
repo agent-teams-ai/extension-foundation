@@ -1,0 +1,84 @@
+--- a/e2e/p42-server.ts
++++ b/e2e/p42-server.ts
+@@ -36,0 +37,4 @@
++  /** TEST-only loopback port; omitted in normal use (OS chooses a free port). */
++  readonly testListenPort?: number;
++  /** Synchronously retain this owner before network acquisition. */
++  readonly retainTransport: (owner: { readonly close: () => Promise<void> }) => void;
+@@ -49 +53 @@
+-  if (!validLimits(input.limits) || input.actors.length === 0) throw new Error("i8b-test-input-invalid");
++  if (!validLimits(input.limits) || input.actors.length === 0 || (input.testListenPort !== undefined && (!Number.isSafeInteger(input.testListenPort) || input.testListenPort < 0 || input.testListenPort > 65535))) throw new Error("i8b-test-input-invalid");
+@@ -130 +134,3 @@
+-              state.attempted++; response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); response.end(result);
++              const bodyBytes = Buffer.byteLength(result, "utf8");
++              if (bodyBytes > 2048) { reject(new Error("p42-response-too-large")); return; }
++              state.attempted++; response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", "content-length": bodyBytes }); response.end(result);
+@@ -266,5 +271,0 @@
+-  server.listen(0, "127.0.0.1");
+-  await once(server, "listening");
+-  const address = server.address();
+-  if (typeof address !== "object" || address === null) throw new Error("i8b-test-listen-failed");
+-  origin = `http://127.0.0.1:${address.port}`;
+@@ -271,0 +273,38 @@
++  let startup: Promise<void> = Promise.resolve();
++  let startupFailure: unknown;
++  const close = (): Promise<void> => {
++    stopped ??= (async () => {
++      closing = true;
++      releaseHeld();
++      const active = [...clients];
++      for (const session of active) session.socket.terminate();
++      await startup.catch(() => undefined);
++      const serverClosed = server.listening ? new Promise<void>((resolve, reject) => server.close(error => { if (error === undefined) resolve(); else reject(error); })) : Promise.resolve();
++      const socketServerClosed = new Promise<void>((resolve, reject) => webSockets.close(error => { if (error === undefined) resolve(); else reject(error); }));
++      const results = await Promise.allSettled([serverClosed, socketServerClosed, ...active.map(session => session.done)]);
++      if (results[0]?.status === "fulfilled") for (const state of states.values()) state.ticket?.transportRetired();
++      let timer: ReturnType<typeof setTimeout> | undefined;
++      const cleanup = results.flatMap(result => result.status === "rejected" ? [result.reason] : []);
++      try { await Promise.race([Promise.all([...states.values()].map(state => state.custody.close())), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("p42-custody-pending")), 3000); })]); }
++      catch (error) { cleanup.push(error); }
++      finally { if (timer !== undefined) clearTimeout(timer); }
++      const operational = failures.filter(failure => failure !== startupFailure);
++      if (operational.length > 0 || cleanup.length > 0) throw new AggregateError([...operational, ...cleanup], "i8b-test-cleanup-failed");
++    })();
++    return stopped;
++  };
++  try {
++    input.retainTransport(Object.freeze({ close }));
++    if (closing) throw new Error("p42-startup-closed");
++    server.listen(input.testListenPort ?? 0, "127.0.0.1");
++    startup = once(server, "listening").then(() => undefined);
++    await startup;
++    if (closing) throw new Error("p42-startup-closed");
++    const address = server.address();
++    if (typeof address !== "object" || address === null) throw new Error("i8b-test-listen-failed");
++    origin = `http://127.0.0.1:${address.port}`;
++  } catch (error) {
++    startupFailure = error;
++    try { await close(); } catch (cleanup) { throw new AggregateError([error, cleanup], "p42-startup-cleanup-failed"); }
++    throw error;
++  }
+@@ -279,0 +319 @@
++    deliverySettled: (index: number) => { const session = sessions[index]; const ticket = session === undefined ? undefined : states.get(session)?.ticket; if (ticket === undefined) throw new Error("p42-no-delivery"); return ticket.done; },
+@@ -299,19 +339,2 @@
+-    close: (): Promise<void> => {
+-    stopped ??= (async () => {
+-      closing = true;
+-      releaseHeld();
+-      const active = [...clients];
+-      for (const session of active) session.socket.terminate();
+-      const serverClosed = new Promise<void>((resolve, reject) => server.close(error => { if (error === undefined) resolve(); else reject(error); }));
+-      const socketServerClosed = new Promise<void>((resolve, reject) => webSockets.close(error => { if (error === undefined) resolve(); else reject(error); }));
+-      const results = await Promise.allSettled([serverClosed, socketServerClosed, ...active.map(session => session.done)]);
+-      if (results[0]?.status === "fulfilled") for (const state of states.values()) state.ticket?.transportRetired();
+-      let timer: ReturnType<typeof setTimeout> | undefined;
+-      const cleanup = results.flatMap(result => result.status === "rejected" ? [result.reason] : []);
+-      try { await Promise.race([Promise.all([...states.values()].map(state => state.custody.close())), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("p42-custody-pending")), 3000); })]); }
+-      catch (error) { cleanup.push(error); }
+-      finally { if (timer !== undefined) clearTimeout(timer); }
+-      if (failures.length > 0 || cleanup.length > 0) throw new AggregateError([...failures, ...cleanup], "i8b-test-cleanup-failed");
+-    })();
+-    return stopped;
+-  } };
++    close,
++  };

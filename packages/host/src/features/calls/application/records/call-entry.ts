@@ -206,9 +206,34 @@ function stillCurrent(binding: { readonly authority?: () => boolean }, target: T
   return (binding.authority?.() ?? true) && (target.kind === "capability" || operation?.current() === true)
 }
 
+/** Observe only leases retained from this captured call; the existing root remains the owner. */
+function observeLease(root: RootLease, observe: (settled: Promise<void>) => void): RootLease {
+  let count = 0
+  let complete!: () => void
+  const settled = new Promise<void>((resolve) => { complete = resolve })
+  const wrap = (lease: RootLease): RootLease => {
+    count += 1
+    let released = false
+    return Object.freeze({
+      identity: lease.identity,
+      retain: () => wrap(lease.retain()),
+      release: () => {
+        if (released) {return}
+        lease.release()
+        released = true
+        count -= 1
+        if (count === 0) {complete()}
+      },
+    })
+  }
+  const owned = wrap(root)
+  try { observe(settled) } catch (error) { owned.release(); throw error }
+  return owned
+}
+
 /** A view must retain this exact source and operation through every await. */
 export function captureCall<Failure extends CallFailureShape>(dependencies: CallDependencies<Failure>, binding: {
-  readonly request: Request; readonly source: { readonly current: () => boolean }; readonly lifetime?: RootLease; readonly expected?: { readonly input: string; readonly output: string }; readonly allowCollect?: true; readonly authority?: () => boolean
+  readonly request: Request; readonly source: { readonly current: () => boolean; readonly observeSettlement?: (settled: Promise<void>) => void }; readonly lifetime?: RootLease; readonly expected?: { readonly input: string; readonly output: string }; readonly allowCollect?: true; readonly authority?: () => boolean
 }) {
   return Effect.gen(function* () {
     const { request, source } = binding
@@ -237,6 +262,7 @@ export function captureCall<Failure extends CallFailureShape>(dependencies: Call
     // A late acquired lease remains owned; the deadline fences dispatch, not restoration observation.
     const lifetime = nested ?? (yield* Effect.acquireRelease(
       dependencies.rootLifetime.open(request.area, request.cause.root).pipe(
+        Effect.map((lease) => source.observeSettlement === undefined ? lease : observeLease(lease, source.observeSettlement)),
         Effect.mapError(() => dependencies.refused(refusals.failed)),
       ),
       (lease) => Effect.sync(lease.release),

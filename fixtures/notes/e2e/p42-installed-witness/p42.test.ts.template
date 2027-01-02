@@ -1,0 +1,188 @@
+// P4.1 partial TEST: real installed Bob/GM through W1. No History Field or 3-renderer claim.
+// Copy into the already-installed C3 TEST app, alongside src/, gm/ and e2e/.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { build } from 'esbuild'
+import { chromium, firefox, webkit, type BrowserContext, type Page, type Locator } from 'playwright'
+import { assemblyFor } from '@get-modular/assembly'
+import { describeCapability } from '@extension-foundation/core'
+import type { Capabilities, Subject } from '@extension-foundation/host'
+import { projectTabs } from '@acme/projects-contract'
+import { readHistoryCapability, readHistoryInput } from '@test/projects-history-contract'
+import { Compile } from 'typebox/compile'
+import { openApplication, StartupCleanupPending, StartupCleanupUnresolved, type TestApplicationBorrow } from './src/application.ts'
+import { c33TestProject } from './e2e/c33-electron-wiring.ts'
+import { testAssetOwner } from './e2e/asset-owner.ts'
+import { openI8bTransport } from './e2e/p42-server.ts'
+import { phase as logPhase, finishDiagnostic, retainedProfile, reportError } from './e2e/diagnostics.ts'
+import { composeProjectsBorrowed } from './gm/composition/projects-borrowed.root.ts'
+import { createProjectWriteAuthority } from './gm/features/projects/composition/write-authority.ts'
+import { ProjectSession, ProjectStore, type ProjectsCapabilities } from './gm/features/projects/composition/projects.contracts.ts'
+import { nodeProjectStoreFiles } from './gm/features/projects/adapters/outbound/store-file/node-project-store-files.ts'
+import { openFileProjectStore } from './gm/features/projects/composition/store-file-adapter.ts'
+import type { ProjectSnapshot } from './gm/features/projects/contracts/project-store.ts'
+import type { RenameInput } from './gm/features/projects/contracts/projects.ts'
+
+const app = process.env['EF_P41_APP'], input = process.env['EF_P41_INPUT']
+if (app === undefined || input === undefined) throw new Error('p41-installed-input-required')
+const engine = process.env['EF_KIT_BROWSER'] ?? 'chromium'
+if (!['chromium', 'firefox', 'webkit'].includes(engine)) throw new Error('p41-engine-invalid')
+const person = { kind: 'person', id: 'local' } as const
+const settled = (report: unknown): boolean => report !== null && typeof report === 'object' && 'complete' in report && report.complete === true && 'settled' in report && report.settled === true
+const packageDigest = 'sha256:af2922b436a91c70a3e6b01af64aea157a38e35e036716a4ed46515219886242'
+const webDigest = 'sha256:fc53bea24ad71564b54ae3bee1e311c1aa790323fa3ed61fc0b76ebb6d8ef3a5'
+test('installed Bob and child Carol render in two independent scoped openings', { timeout: 120000 }, async () => {
+  for (const [name, expected] of [['bob.plugin.tgz', 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750'], ['acme.plugin.tgz', '0f86a8a2eb5777dd639269ee424e9701d2a54ff183e14268789fe6e9dbcc8453'], ['carol.plugin.tgz', 'db59d5264296b68e9a7d1a0daf483571c6d656459991f2de1972edf2adddbe19']] as const) {
+    assert.equal(createHash('sha256').update(await readFile(join(input, name))).digest('hex'), expected)
+  }
+  const data = await mkdtemp(join(tmpdir(), 'p41-bob-'))
+  const lifetime = new AbortController(), authority = new AbortController()
+  let application: Awaited<ReturnType<typeof openApplication>> | undefined
+  let store: Awaited<ReturnType<typeof openFileProjectStore>> | undefined
+  let transport: Awaited<ReturnType<typeof openI8bTransport>> | undefined
+  let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined
+  let clean = false, hostUncertain = false, reads = 0, gmReads = 0
+  let failure: unknown
+  try {
+    const fixture = JSON.parse(await readFile(join(input, 'fixture.json'), 'utf8')) as { projects: readonly [{ seed: ProjectSnapshot; commands: readonly [RenameInput] }] }
+    hostUncertain = true
+    store = await openFileProjectStore(fixture.projects[0].seed, lifetime.signal, { ...nodeProjectStoreFiles, createDirectory: () => mkdtemp(join(data, 'projects-')) })
+    hostUncertain = false
+    const writer = createProjectWriteAuthority(['P7'])
+    const prepared = await composeProjectsBorrowed(assemblyFor<ProjectsCapabilities>())
+    if (prepared.status !== 'prepared') throw new Error('p41-projects-prepare-failed')
+    hostUncertain = true
+    const result = await prepared.prepared.run({ inputs: { store: { [ProjectStore.id]: store.port }, session: { [ProjectSession.id]: { readableProjectIds: ['P7'], writeAuthority: writer.authority } } }, signal: lifetime.signal })
+    if (result.status !== 'succeeded') throw new Error('p41-projects-start-failed')
+    hostUncertain = false
+    const projects = result.roots.projects
+    assert.equal((await projects.renameProject(fixture.projects[0].commands[0], { signal: lifetime.signal })).kind, 'applied')
+    const descriptor = describeCapability(readHistoryCapability, bytes => createHash('sha256').update(bytes).digest('hex'))
+    const validate = Compile(readHistoryInput)
+    let revoked!: () => void
+    const sawRevoke = new Promise<void>(resolve => { revoked = resolve })
+    const owner = c33TestProject({ contribution: 'bob/history/tab', readTarget: descriptor.id, place: value => projectTabs.link(value),
+      admit: (project, by) => project === 'P7' && by.kind === 'person' && by.id === 'local' ? { signal: authority.signal, current: () => !authority.signal.aborted, onRevoked: revoked } : undefined,
+      capabilities: (base: Capabilities): Capabilities => ({ list: () => [...base.list(), descriptor], run: async (id, value, origin) => {
+        if (id !== descriptor.id) return base.run(id, value, origin)
+        if (!validate.Check(value) || value.projectId !== 'P7' || origin.subject.kind !== 'person' || origin.subject.id !== 'local') return { kind: 'rejected', reason: 'forbidden' }
+        gmReads++
+        return projects.readHistory(value, { signal: origin.signal })
+      } }),
+    })
+    let borrowed: TestApplicationBorrow | undefined
+    try { application = await openApplication(data, { testProject: owner, borrow: value => { borrowed = value } }) }
+    catch (error) { hostUncertain = error instanceof StartupCleanupPending || error instanceof StartupCleanupUnresolved; throw error }
+    if (borrowed === undefined || borrowed.area !== application.area) throw new Error('p41-owner-borrow-missing')
+    const area = borrowed.area
+    for (const archive of ['acme.plugin.tgz', 'bob.plugin.tgz', 'carol.plugin.tgz']) {
+      const preview = await area.preview('file:' + join(input, archive), person)
+      if (archive.startsWith('bob')) assert.equal(preview.digest, packageDigest)
+      if (archive.startsWith('carol')) assert.equal(preview.digest, 'sha256:fc5a998122ef413c4f2e490598c1da5573a83d734a75066ffafd9fe77f672916')
+      assert.equal((await area.install(preview.preview, person)).status, 'selected')
+    }
+    await area.allow('bob/history', [{ contribution: 'bob/history/tab', target: descriptor.id, object: { type: 'test/project', id: ['P7'] }, lasts: 'session' }], person)
+    const script = await build({ absWorkingDir: app, entryPoints: ['e2e/p42-browser.tsx'], write: false, bundle: true, jsx: 'automatic', format: 'esm', platform: 'browser', target: 'es2024' })
+    const frame = await build({ absWorkingDir: app, entryPoints: ['e2e/carol-frame.ts'], define: { P42_APP_ORIGIN: JSON.stringify('__P42_APP_ORIGIN__') }, write: false, bundle: true, jsx: 'automatic', format: 'esm', platform: 'browser', target: 'es2024' })
+    const bytes = script.outputFiles[0]?.contents, frameBytes = frame.outputFiles[0]?.contents
+    if (bytes === undefined || frameBytes === undefined) throw new Error('p42-browser-bundle-missing')
+    const verifiedFiles = borrowed.files
+    let carolReads = 0
+    const assetOwner = testAssetOwner({ files: { read: (file, signal) => { reads++; if (file.fileDigest === 'sha256:16993949c6d7360e2e6bec98320c0ba2cc4cebcad271e1bf48f4ef2341c0d860') carolReads++; return verifiedFiles.read(file, signal) } }, maxBytes: 80*1024*1024, maxReads: 4, writerFrameBytes: 1024*1024 })
+    const opening = owner.opening('P7', person)
+    if (opening === undefined) throw new Error('p42-opening-unavailable')
+    const neverRetired = () => () => {}
+    transport = await openI8bTransport({ area, actors: [person, person, person], script: bytes, frameScript: frameBytes, scriptSha256: createHash('sha256').update(bytes).digest('hex'),
+      limits: { maxConnections: 3, maxIncomingBytes: 1048576, maxQueuedMessages: 16, maxQueuedBytes: 2097152, maxOutgoingBytes: 1048576, maxScriptBytes: 16777216 },
+      display: { openInstance: opening }, assets: () => assetOwner.forAttachment(neverRetired) })
+    browser = await firefox.launch({ headless: true })
+    const contexts: BrowserContext[] = []
+    try {
+      const pages: Page[] = []
+      for (const session of transport.sessions) {
+        const context = await browser.newContext({ serviceWorkers: 'block' }); contexts.push(context)
+        await context.addCookies([{ name: transport.cookieName, value: session.value, url: transport.origin, httpOnly: true, sameSite: 'Strict' }])
+        const page = await context.newPage(); pages.push(page)
+        page.on('console', message => { const text = message.text(); if (/^p42-phase (nested-created|frame-ready|post-start|post-refused|post-ok|child-open-error|sse-open|sse-error|frame-load|frame-script|frame-ready-sent)$/u.test(text)) logPhase(text.slice('p42-phase '.length)); else if (message.type() === 'error') logPhase('console-error') })
+        page.on('pageerror', () => { logPhase('browser-error') })
+        page.on('response', response => { const path = new URL(response.url()).pathname; if (path === '/p42/events') logPhase(response.ok() ? 'sse-response-ok' : 'sse-response-failed'); else if (path === '/p42/frame' || path === '/p42/frame.js') logPhase(response.ok() ? 'frame-response-ok' : 'frame-response-failed') })
+        page.on('requestfailed', request => { const path = new URL(request.url()).pathname; if (path === '/p42/frame' || path === '/p42/frame.js') logPhase('frame-request-failed') })
+        await page.goto(transport.origin + '/')
+        await page.getByText('Маяк → Парус', { exact: true }).waitFor({ timeout: 20000 })
+        if (pages.length === 1) {
+          let timer: ReturnType<typeof setTimeout> | undefined
+          try { await Promise.race([transport.held, page.waitForFunction(() => (window as any).__p42.status().errors.length > 0, undefined, { timeout: 10000 }).then(() => { throw new Error('p42-browser-phase-refused') }), new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('p42-held-timeout')), 10000) })]) }
+          finally { if (timer !== undefined) clearTimeout(timer) }
+          assert.equal(transport.nativeCurrent(0), true)
+          const close = transport.closeChild(0)
+          const secondClose = transport.closeChild(0)
+          assert.equal(close, secondClose)
+          let closed = false
+          void close.then(() => { closed = true }, () => { closed = true })
+          const deadline = Date.now() + 5000
+          while (transport.nativeCurrent(0) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10))
+          assert.equal(transport.nativeCurrent(0), false)
+          assert.equal(closed, false)
+          transport.releaseHeld()
+          await assert.rejects(close, error => { reportError('held-close', error); return error instanceof AggregateError && error.errors.length === 1 &&
+            error.errors[0] instanceof Error && error.errors[0].message === 'asset-writer-failed' })
+          assert.deepEqual(transport.heldProof(0), { released: true, attempted: 0, fenced: true, writerRefused: true, current: false })
+          await page.getByText('Маяк → Парус', { exact: true }).waitFor({ timeout: 5000 })
+          continue
+        }
+        const risk: Locator = page.frameLocator('iframe[title="Risk TEST"]').getByText('Risk of latest', { exact: true })
+        await risk.waitFor({ state: 'attached', timeout: 20000 })
+        assert.equal(await risk.textContent(), 'Risk of latest')
+        const index: number = pages.length - 1
+        assert.equal(transport.childCurrent(index), true)
+        await page.evaluate(() => (window as any).__p42.reveal())
+        await risk.waitFor({ state: 'visible', timeout: 5000 })
+        assert.equal(transport.childCurrent(index), true)
+        await page.waitForFunction(() => (window as any).__p42.status().foreign === 1, undefined, { timeout: 5000 })
+      }
+      assert.equal(pages.length, 3); assert.equal(carolReads, 3); assert.equal(gmReads, 3)
+      await transport.closeChild(1)
+      assert.equal(transport.childCurrent(1), false)
+      await pages[1]!.locator('iframe[title="Risk TEST"]').waitFor({ state: 'detached', timeout: 5000 })
+      await pages[1]!.getByText('Маяк → Парус', { exact: true }).waitFor({ timeout: 5000 })
+      await pages[2]!.frameLocator('iframe[title="Risk TEST"]').getByText('Risk of latest', { exact: true }).waitFor({ state: 'visible', timeout: 5000 })
+      assert.equal(transport.childCurrent(2), true)
+      for (const page of pages.slice(1)) {
+        assert.deepEqual((await page.evaluate(() => (window as any).__p42.status())).errors, [])
+        await page.evaluate(() => (window as any).__p42.close())
+      }
+    } finally { transport?.releaseHeld(); await Promise.all(contexts.map(context => context.close())) }
+    await browser.close(); browser = undefined
+    await transport.close()
+    assert.deepEqual(transport.retainedCopies(), [0, 79, 79])
+    logPhase('copies-retained')
+    transport = undefined
+    assert.deepEqual(assetOwner.usage(), { active: 0, bytes: 0 })
+    const report = await application.close()
+    if (!settled(report)) { hostUncertain = true; throw new Error('p41-host-cleanup-pending') }
+    application = undefined
+    lifetime.abort(); await store.close(); store = undefined
+    // Preserve the profile because this visual TEST does not establish copy retirement.
+    clean = false
+  } catch (error) { failure = error }
+  finally {
+    transport?.releaseHeld()
+    const cleanup: unknown[] = []
+    try { if (browser !== undefined) await browser.close() } catch (error) { cleanup.push(error) }
+    try { if (transport !== undefined) await transport.close() } catch (error) { cleanup.push(error); hostUncertain = true }
+    if (application !== undefined) {
+      try { const report = await application.close(); if (!settled(report)) { hostUncertain = true; cleanup.push(new Error('p41-host-cleanup-pending')) } }
+      catch (error) { hostUncertain = true; cleanup.push(error) }
+    }
+    if (store !== undefined && !hostUncertain) { try { lifetime.abort(); await store.close() } catch (error) { cleanup.push(error) } }
+    if (clean && cleanup.length === 0) await rm(data, { recursive: true, force: true }); else retainedProfile(data)
+    try { await finishDiagnostic() } catch (error) { cleanup.push(error) }
+    if (failure !== undefined && cleanup.length > 0) throw new AggregateError([failure, ...cleanup], 'p41-test-and-cleanup-failed')
+    if (failure !== undefined) throw failure
+    if (cleanup.length > 0) throw new AggregateError(cleanup, 'p41-cleanup-failed')
+  }
+})

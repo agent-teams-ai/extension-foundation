@@ -1,6 +1,7 @@
 import { canonicalJson } from "@extension-foundation/core"
 import type { Json, NeedUse } from "@extension-foundation/core"
 import { Effect } from "effect"
+import { contractMiss } from "../../domain/compatibility.ts"
 import { innerNeed, knowsAll, namesObject, namesSettings } from "../../domain/inner-needs.ts"
 import { isFields, neededObject, objectSource } from "../../domain/objects.ts"
 import type { Fields, Needed } from "../../domain/objects.ts"
@@ -35,7 +36,7 @@ function rightsStep(run: Run, call: {
   readonly needed: Needed
 }): Effect.Effect<void, Refused> {
   const { target, units, needed } = call
-  if (target.kind === "operation" || (target.kind !== "capability" && target.object === undefined)) {
+  if (target.kind !== "capability" && target.object === undefined) {
     return Effect.void
   }
   const { area, cause } = run.request
@@ -78,12 +79,29 @@ function usesStep(run: Run, call: Call & { readonly caller: Caller }, target: Ta
   })
 }
 
+/** Step 1b: a contribution reaches only the capability contract that its manifest recorded. */
+function contractStep(run: Run, call: Call, target: Target): Effect.Effect<void, Refused> {
+  const { caller } = call
+  if (caller === undefined || target.kind !== "capability" || target.capability === undefined) {
+    return Effect.void
+  }
+  const entry = run.known.facts?.contributions.find((candidate) =>
+    candidate.caller.plugin === caller.plugin && candidate.caller.contribution === caller.contribution)
+  const declared = entry?.needs?.find((need) => need.id === target.id)?.contract
+  if (declared === undefined) {
+    return Effect.void
+  }
+  const miss = contractMiss(declared, target.capability.contract)
+  return miss === undefined ? Effect.void : refused(miss === "absent" ? "capability-absent" : "capability-incompatible")
+}
+
 /** Steps 1 to 6 for one call. What is missing is collected in the run; every other shortfall fails. */
 export function check(run: Run, call: Call): Effect.Effect<Granted, Refused> {
   return Effect.gen(function* () {
     const { caller, takesPart, input, inner } = call
     const target = yield* findTarget(run.known, call.target)
     yield* readOnlyStep(target)
+    yield* contractStep(run, call, target)
     if (takesPart && caller === undefined) {
       return yield* refused("undeclared")
     }

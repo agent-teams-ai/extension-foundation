@@ -27,7 +27,7 @@ export interface Cause {
   readonly subject: Subject
 }
 export interface StateRef {
-  readonly installation?: { readonly installationId: string; readonly data: string }
+  readonly installation?: { readonly installationId: string; readonly generationId: string; readonly data: string }
   readonly key: PluginKey
   readonly state: string
   readonly subject: Subject
@@ -63,7 +63,7 @@ export type CallFailure = EffectCause.YieldableError & {
   readonly retry: "after-grant" | "never" | "later"
 }
 
-export interface ResolvedState { readonly ref: StateRef & { readonly installation: { readonly installationId: string; readonly data: string } }; readonly object?: ObjectId }
+export interface ResolvedState { readonly ref: StateRef & { readonly installation: { readonly installationId: string; readonly generationId: string; readonly data: string } }; readonly object?: ObjectId }
 export interface States {
   readonly resolve: (ref: StateRef) => Effect.Effect<ResolvedState, StorageFailure | ValueFailure>
   readonly read: (ref: StateRef) => Effect.Effect<StateValue, StorageFailure | ValueFailure | StateCorruptionFailure>

@@ -20,7 +20,7 @@ test("real native update and take-back stage once, use fresh physical slots and 
   await withVersion(world, fixture => Effect.gen(function* () {
     const { wired, state, initial, manifest } = fixture
     yield* wired.data.write({ key, state: "acme/a/note", subject: initial.runsAs,
-      installation: { installationId: initial.installationId, data: initial.data } }, { value: "saved", activity: "a" })
+      installation: { installationId: initial.installationId, generationId: initial.generationId, data: initial.data } }, { value: "saved", activity: "a" })
     const before = wired.neighbours.running.observe(key)?.executionId
     let preparations = 0, starts = 0, stops = 0
     const physical: string[] = []
@@ -51,7 +51,7 @@ test("real native update and take-back stage once, use fresh physical slots and 
     assert.equal((yield* fixture.readStateSet(key, selected.data))[0]?.value, "saved")
     assert.equal((yield* fixture.readStateSet(key, initial.data))[0]?.value, "saved")
     yield* wired.data.write({ key, state: "acme/a/note", subject: selected.runsAs,
-      installation: { installationId: selected.installationId, data: selected.data } }, { value: "edited", activity: "b" })
+      installation: { installationId: selected.installationId, generationId: selected.generationId, data: selected.data } }, { value: "edited", activity: "b" })
     const second = yield* reserveVersion(fixture, world, selected, { operation: "back", action: "rollback", version: initial.version, data: "set:back",
       preparation: to => ({ kind: "take-back", key, from: { manifest: first.opened.manifest, digest: selected.digest, set: selected.data },
         to, before: initial.data, keep: [] }) })

@@ -27,7 +27,7 @@ export const callFrom = (wired: Wired, state: AreaState, request: { readonly fro
     const cause = { ...(yield* causeOf(wired, by, 10_000)), open }
     const caller = { plugin: from.plugin, version: checked.installation.version, contribution: from.contribution }
     const captured = yield* wired.neighbours.calls.capture({ area: state.area, target: state.rename(target), input, cause, caller,
-      installationId: checked.installation.installationId }, { current: () => checked.runtime.current() && (guarded === undefined || guarded.current()) })
+      installationId: checked.installation.installationId }, { current: () => checked.runtime.current() && (guarded === undefined || guarded.current()), ...(guarded?.observeSettlement === undefined ? {} : { observeSettlement: guarded.observeSettlement }) })
     return { captured, runtime: checked.runtime, guarded }
   }))
   if (admitted.guarded !== undefined && !admitted.guarded.current()) {return yield* Effect.fail(wired.viewSources.fail("unavailable", "later"))}

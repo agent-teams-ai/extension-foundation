@@ -1,4 +1,5 @@
 import type { Effect } from "effect"
+import { testOpeningObserver } from "./testing-opening.ts"
 import type { Area } from "../features/commands/contracts/host.ts"
 import type { Connections } from "../features/connections/contracts/connections.ts"
 import type { AssetDelivery, ConnectionDisplayPolicy } from "../features/connections/index.ts"
@@ -9,5 +10,5 @@ export const areaConnection = (options: {
   readonly connections: Connections<AssetDelivery>
   readonly area: string
 }): Pick<Area<ConnectionDisplayPolicy>, "connect"> => ({
-  connect: (by, send, display) => options.run(options.connections.open(options.area, by, send, display)),
+  connect: (by, send, display) => options.run(options.connections.open(options.area, by, send, display, testOpeningObserver(display))),
 })

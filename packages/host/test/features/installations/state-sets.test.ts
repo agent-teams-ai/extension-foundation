@@ -145,12 +145,37 @@ test("a generation-bound write cannot bind a replacement installation and author
     assert.equal(stale._tag, "InvalidValue")
     assert.equal(effects, 1)
     assert.equal((yield* states.read(ref)).value, 0)
-    const live = { ...ref, installation: { installationId: replacement.installationId, data: replacement.data } }
+    const live = { ...ref, installation: { installationId: replacement.installationId, generationId: replacement.generationId, data: replacement.data } }
     const refused = yield* Effect.flip(states.write(live, { value: 4, activity: "denied", authorize: () => Effect.fail(new InvalidValue({ target: ref.state, problems: ["no right"] })) }))
     assert.equal(refused._tag, "InvalidValue")
     assert.equal(effects, 1)
     yield* states.write(live, { value: 2, activity: "fresh", authorize: () => Effect.void })
     assert.equal(effects, 2)
+  }))
+})
+
+test("a same-data generation switch refuses the retired generation binding and lets the new one write", async () => {
+  const storage = createMemoryStorage()
+  await withFeature(storage, ({ installations, states, archive }) => Effect.gen(function* () {
+    const first = yield* installations.create(installation(key.plugin), manifest)
+    const { ref: bound } = yield* states.resolve(ref)
+    yield* states.write(bound, { value: 1, activity: "old-generation" })
+    const slot = yield* installations.observe(key)
+    const draft = draftOf(slot, "same-set")
+    const sameData = { ...draft, selection: { ...draft.selection!, data: first.data }, target: { ...draft.target!, data: first.data } }
+    yield* archive.saveManifest(key.area, sameData.target!.digest, nextManifest)
+    const reserved = yield* installations.reserve(slot, sameData)
+    const completed = yield* installations.complete(reserved, committedOf(reserved))
+    assert.equal(completed.installation?.data, first.data)
+    assert.notEqual(completed.installation?.generationId, first.generationId)
+    const staleResolve = yield* Effect.flip(states.resolve(bound))
+    assert.equal(staleResolve._tag, "InvalidValue")
+    const staleWrite = yield* Effect.flip(states.write(bound, { value: 9, activity: "late" }))
+    assert.equal(staleWrite._tag, "InvalidValue")
+    const { ref: live } = yield* states.resolve(ref)
+    assert.equal(live.installation.generationId, completed.installation!.generationId)
+    yield* states.write(live, { value: 2, activity: "new-generation" })
+    assert.equal((yield* states.read(ref)).value, 2)
   }))
 })
 

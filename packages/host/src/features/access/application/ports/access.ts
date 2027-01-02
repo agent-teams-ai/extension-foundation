@@ -1,4 +1,4 @@
-import type { Json, JsonSchema, ManifestAction, NeedUse, EffectKind } from "@extension-foundation/core"
+import type { Json, JsonSchema, ManifestAction, ManifestNeed, NeedUse, EffectKind } from "@extension-foundation/core"
 import type { Subject } from "../../domain/covers.ts"
 import type { Pairs } from "../../domain/judge.ts"
 import type { ObjectId, ObjectSpec } from "../../domain/objects.ts"
@@ -42,6 +42,7 @@ export interface AccessFacts {
     readonly action: ManifestAction
     readonly target: string
     readonly uses: readonly NeedUse[]
+    readonly needs?: readonly ManifestNeed[]
   }[]
 }
 export type Flows = ReadonlyMap<string, readonly (Pairs & { readonly target: string })[]>
