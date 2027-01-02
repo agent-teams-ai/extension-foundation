@@ -19,7 +19,10 @@ export interface Deadline {
   readonly within: <A, E, L>(work: Effect.Effect<A, E>, at: number, late: () => L) => Effect.Effect<A, E | L>
 }
 
+export interface RootLease { readonly identity: object; readonly retain: () => RootLease; readonly release: () => void }
 export interface CallDependencies<Failure> {
+  readonly now: () => number
+  readonly rootLifetime: { readonly open: (area: string, root: string) => Effect.Effect<RootLease, unknown> }
   readonly actions: ActionsPort<Failure>
   readonly access: AccessPort
   readonly capabilities: CapabilitiesPort

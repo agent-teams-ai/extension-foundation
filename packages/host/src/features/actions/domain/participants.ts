@@ -1,4 +1,6 @@
+import { matchesCollectionTarget } from "@extension-foundation/core"
 import type { Manifest, ManifestContribution, ManifestItem, ManifestOperation } from "@extension-foundation/core"
+import type { ApplicationCollection } from "./application-collections.ts"
 import { applyChanges, pickHandler, pickReplacement } from "./conflicts.ts"
 import type { Conflict, Picked } from "./conflicts.ts"
 import { inOrder } from "./order.ts"
@@ -14,9 +16,12 @@ export interface Participant extends ManifestContribution {
 }
 
 export interface PlannedOperation {
-  readonly declared: ManifestOperation
+  readonly declared: Omit<ManifestOperation, "exportName">
+  readonly application?: ApplicationCollection
+  readonly reviewOrder?: readonly string[]
   readonly handler?: Participant
   readonly replacement?: Participant
+  readonly collects: readonly Participant[]
   readonly checks: readonly Participant[]
   readonly wraps: readonly Participant[]
 }
@@ -37,13 +42,17 @@ export interface ActionPlan {
 }
 
 interface Opened {
-  readonly operations: ReadonlyMap<string, ManifestOperation & { readonly plugin: string }>
+  readonly operations: ReadonlyMap<string, { readonly declared: Omit<ManifestOperation, "exportName">; readonly plugin?: string; readonly application?: ApplicationCollection }>
   readonly items: ReadonlyMap<string, ManifestItem & { readonly plugin: string }>
   readonly placed: ReadonlyMap<string, Participant>
 }
 
-const opened = (manifests: readonly Manifest[], contributions: readonly Participant[]): Opened => ({
-  operations: new Map(manifests.flatMap((m) => m.opens.operations.map((o) => [o.id, { ...o, plugin: m.id }]))),
+const opened = (manifests: readonly Manifest[], contributions: readonly Participant[], applications: readonly ApplicationCollection[]): Opened => ({
+  operations: new Map<string, { readonly declared: Omit<ManifestOperation, "exportName">; readonly plugin?: string; readonly application?: ApplicationCollection }>([
+    ...manifests.flatMap((m) => m.opens.operations.filter((declared) => !applications.some((app) => app.id === declared.id)).map((declared) => [declared.id, { declared, plugin: m.id }] as const)),
+    ...applications.map((application) => [application.id, { declared: { id: application.id, input: application.input, output: application.finding,
+      allow: ["collect"] as const, uses: [], readOnly: true as const }, application }] as const),
+  ]),
   items: new Map(manifests.flatMap((m) => m.opens.items.map((i) => [i.id, { ...i, plugin: m.id }]))),
   placed: new Map(contributions.filter(({ action }) => action === "add").map((c) => [c.id, c])),
 })
@@ -62,8 +71,32 @@ const allowed = (entry: Participant, { operations, items, placed }: Opened): boo
     }
   }
   const operation = operations.get(target)
-  const open: readonly string[] = operation?.allow ?? []
+  const open: readonly string[] = operation?.declared.allow ?? []
   return operation === undefined || operation.plugin === plugin || open.includes(action)
+}
+
+const eligibleEntries = (manifests: readonly Manifest[], applications: readonly ApplicationCollection[]) => {
+  const sorted = manifests.toSorted((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+  const all = sorted.flatMap(m => m.contributes.map((entry): Participant => ({ ...entry, plugin: m.id, version: m.version })))
+  const compatible = (entry: Participant) => {
+    if (applications.some(app => app.builtIn.id === entry.id)) {return false}
+    const app = applications.find(value => value.id === entry.target)
+    if (app === undefined) {return true}
+    const needs = sorted.find(manifest => manifest.id === entry.plugin)?.needs ?? []
+    return matchesCollectionTarget(entry, needs, app)
+  }
+  return { sorted, all, eligible: all.filter(compatible), compatible }
+}
+
+/** Uses the same placement and allow policy as the published action plan. */
+export function replacementEligible(manifests: readonly Manifest[], target: string, contribution: string,
+  applications: readonly ApplicationCollection[]): boolean {
+  const { sorted, eligible } = eligibleEntries(manifests, applications)
+  const matching = eligible.filter(entry => entry.id === contribution && entry.target === target && entry.action === "replace")
+  if (matching.length !== 1) {return false}
+  const found = opened(sorted, eligible, applications)
+  if (!found.operations.has(target) && !found.placed.has(target)) {return false}
+  return allowed(matching.at(0)!, found)
 }
 
 const byTarget = (entries: readonly Participant[]) => Map.groupBy(entries, (entry) => entry.target)
@@ -78,17 +111,23 @@ interface Chosen {
 }
 
 const planOperation = (
-  declared: ManifestOperation & { readonly plugin: string },
+  owner: { readonly declared: Omit<ManifestOperation, "exportName">; readonly plugin?: string; readonly application?: ApplicationCollection },
   entries: readonly Participant[] | undefined,
   choices: Chosen,
 ) => {
-  const order = choices.order.get(declared.id)
-  const handler = pickHandler(actionOf(entries, "handle"), choices.picked, { id: declared.id, owner: declared.plugin })
+  const { declared, application } = owner
+  const order = application?.order ?? choices.order.get(declared.id)
+  const handler = owner.plugin === undefined ? { chosen: undefined, conflict: undefined } :
+    pickHandler(actionOf(entries, "handle"), choices.picked, { id: declared.id, owner: owner.plugin })
   const replacement = pickReplacement(actionOf(entries, "replace"), choices.picked, declared.id)
   const planned: PlannedOperation = {
     declared,
+    ...(application === undefined ? {} : { application, reviewOrder: inOrder([
+      { id: application.builtIn.id }, ...actionOf(entries, "collect"),
+    ], order).map(({ id }) => id) }),
     ...(handler.chosen === undefined ? {} : { handler: handler.chosen }),
     ...(replacement.chosen === undefined ? {} : { replacement: replacement.chosen }),
+    collects: inOrder(actionOf(entries, "collect"), order),
     checks: inOrder(actionOf(entries, "check"), order),
     wraps: inOrder(actionOf(entries, "wrap"), order),
   }
@@ -118,24 +157,32 @@ const planPlaces = (found: Opened, targeted: ReadonlyMap<string, readonly Partic
 const conflictKey = ({ target, field }: Conflict): string => `${target}#${field ?? ""}`
 
 /** Everything the active plugins add up to. The order of installation has no effect. */
-export function planActions(manifests: readonly Manifest[], given: PlanChoices): ActionPlan {
+export function planActions(manifests: readonly Manifest[], given: PlanChoices, applications: readonly ApplicationCollection[] = []): ActionPlan {
+  const owners = new Set<string>()
+  for (const application of applications) {
+    if (owners.has(application.id)) {
+      throw Object.assign(new Error("application collection owner conflict"), { code: "actions.application-owner-conflict" })
+    }
+    owners.add(application.id)
+  }
   const choices: Chosen = {
     picked: new Map(Object.entries(given.picked)),
     order: new Map(Object.entries(given.order)),
   }
-  const sorted = manifests.toSorted((left, right) => (left.id < right.id ? -1 : 1))
-  const all = sorted.flatMap((m) => m.contributes.map((c): Participant => ({ ...c, plugin: m.id, version: m.version })))
-  const found = opened(sorted, all)
-  const targeted = byTarget(all.filter((entry) => allowed(entry, found)))
+  const { sorted, all, eligible, compatible } = eligibleEntries(manifests, applications)
+  const found = opened(sorted, eligible, applications)
+  const targeted = byTarget(eligible.filter((entry) => allowed(entry, found)))
   const refused = all
-    .filter((entry) => !allowed(entry, found))
+    .filter((entry) => !compatible(entry) || !allowed(entry, found))
     .map((entry): Conflict => ({ target: entry.target, contributions: [entry.id] }))
-  const operations = [...found.operations.values()].map((o) => planOperation(o, targeted.get(o.id), choices))
+  const operations = [...found.operations.values()].map((o) => planOperation(o, targeted.get(o.declared.id), choices))
   const places = planPlaces(found, targeted, choices)
   const observers = [...targeted].map(([target, entries]) => {
     return [target, inOrder(actionOf(entries, "observe"), choices.order.get(target))] as const
   })
-  const conflicts = [...refused, ...operations.flatMap((o) => o.conflicts), ...places.conflicts]
+  const ownerConflicts = sorted.flatMap((manifest) => manifest.opens.operations.filter((operation) => applications.some((app) => app.id === operation.id))
+    .map((operation): Conflict => ({ target: operation.id, contributions: [manifest.id] })))
+  const conflicts = [...refused, ...ownerConflicts, ...operations.flatMap((o) => o.conflicts), ...places.conflicts]
   return {
     operations: new Map(operations.map(({ planned }) => [planned.declared.id, planned])),
     places: places.places,

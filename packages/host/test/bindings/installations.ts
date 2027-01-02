@@ -9,4 +9,5 @@ export const installationsBindings = [
     slot: "storage",
     provider: "extension-foundation/host/storage/memory",
   },
+  { module: "extension-foundation/host/plugin-states/default", slot: "custody", provider: "extension-foundation/host/installations/default" },
 ]

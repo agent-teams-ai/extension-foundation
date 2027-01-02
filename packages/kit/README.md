@@ -52,10 +52,17 @@ before packing. A cancelled or failed command grants no permission in an applica
 `pack --out dist` writes `dist/owner-<owner>/plugin-<name>/v-<version>/plugin.tgz`
 and, when the plugin exposes a contract, `contract.tgz` alongside it.
 Use the returned paths. Each segment has a prefix to avoid device names.
+The returned package digest hashes the canonical manifest, which lists each file's
+digest and size. It is not the SHA-256 of the `.tgz` bytes. When handing off an
+exact archive, calculate and record the archive's SHA-256 separately.
 Uppercase letters, `+` and a final dot in the version become `_` followed by
 their hexadecimal character code. This keeps versions distinct even on
 case-insensitive filesystems. A different file at the same path is a conflict.
 Cancellation stops new publications and reports any complete files already published.
+
+Lockfiles can record local `file:` references relative to the project directory.
+Generate or update the lockfile in the destination project before using a frozen
+offline install; a copied lockfile may resolve those paths differently.
 
 For an existing `file:contracts/*.tgz` dependency, run `extension-kit use` again
 with the reviewed **plugin** archive. For example, in the consuming project run

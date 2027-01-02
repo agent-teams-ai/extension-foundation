@@ -22,5 +22,5 @@ export interface Storage {
 export interface Secrets {
   readonly put: (ref: string, value: string) => Promise<void>
   readonly get: (ref: string) => Promise<string | undefined>
-  readonly remove: (ref: string) => Promise<void>
+  readonly remove: (ref: string, completion?: "settled") => Promise<void>
 }

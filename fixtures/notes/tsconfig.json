@@ -5,7 +5,9 @@
     "composite": false,
     "noEmit": true,
     "skipLibCheck": false,
+    "lib": ["ES2024"],
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "e2e/**/*.ts"]
+  "include": ["src/**/*.ts", "e2e/**/*.ts"],
+  "exclude": ["e2e/desktop*.ts"]
 }

@@ -1,3 +1,4 @@
+import { unusedInstallationSlots } from "../../../src/features/installations/testing/storage.ts"
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
@@ -11,12 +12,14 @@ import type { PluginStorage } from "../../../src/features/installations/index.ts
 /** Records in memory, as JSON text, with the revision rule of the storage contract. */
 export const memoryStorage = (): PluginStorage => {
   const kept = new Map<string, { readonly revision: number; readonly text: string }>()
+  const revisions = new Map<string, number>()
   const at = (kind: string, key: string) => `${kind} ${key}`
   const stored = (kind: string, key: string) => {
     const found = kept.get(at(kind, key))
     return found === undefined ? undefined : { key, revision: found.revision, value: JSON.parse(found.text) }
   }
   return {
+    installationSlots: unusedInstallationSlots,
     read: async (kind, key) => stored(kind, key),
     list: async (kind, { from, to }) =>
       [...kept.keys()]
@@ -30,7 +33,8 @@ export const memoryStorage = (): PluginStorage => {
       if ((current?.revision ?? "absent") !== expected) {
         return { saved: false }
       }
-      const revision = (current?.revision ?? 0) + 1
+      const revision = (revisions.get(at(kind, key)) ?? 0) + 1
+      revisions.set(at(kind, key), revision)
       kept.set(at(kind, key), { revision, text: JSON.stringify(value) })
       return { saved: true, revision }
     },

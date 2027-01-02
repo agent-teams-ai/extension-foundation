@@ -13,7 +13,7 @@ const record = <T extends TSchema>(value: T) => Type.Record(Type.String(), value
 const fields = record(json)
 const raised = Type.Union([Type.Literal("change"), Type.Literal("send"), Type.Literal("run")])
 const action = Type.Union([
-  Type.Literal("add"), Type.Literal("change"), Type.Literal("check"), Type.Literal("wrap"),
+  Type.Literal("add"), Type.Literal("change"), Type.Literal("collect"), Type.Literal("check"), Type.Literal("wrap"),
   Type.Literal("replace"), Type.Literal("observe"), Type.Literal("handle"),
 ])
 const audience = Type.Union([Type.Literal("person"), Type.Literal("everyone")])
@@ -30,6 +30,7 @@ const need = Type.Object({ id: text, contract: text, optional: optional(Type.Lit
 const named = { id: text, renamedFrom: optional(list(text)) }
 const object = Type.Object({ type: optional(text), id: list(text), revision: optional(text) }, closed)
 const view = Type.Object({
+  components: optional(Type.Array(text, { minItems: 1, uniqueItems: true })),
   web: text, shared: optional(text), style: optional(text), react: optional(text), html: Type.Boolean(),
   styles: Type.Union([Type.Literal("shared"), Type.Literal("own"), Type.Literal("frame")]),
 })
@@ -55,7 +56,18 @@ const contractDependency: ManifestContractDependencySchema = Type.Object({
   digest: optional(Type.String({ pattern: "^sha256:[a-f0-9]{64}$" })),
   absent: optional(Type.Literal(true)),
 }, closed)
-const contractReference = Type.Object({
+/** TypeBox shape of one external owner reference in the manifest. */
+export type ManifestContractReferenceSchema = Type.TObject<{
+  id: Type.TString
+  kind: Type.TUnion<[Type.TLiteral<"operation">, Type.TLiteral<"capability">, Type.TLiteral<"state">]>
+  package: Type.TString
+  version: Type.TString
+  entry: Type.TString
+  path: Type.TArray<Type.TString>
+  digest: Type.TString
+  closure: Type.TArray<ManifestContractDependencySchema>
+}>
+const contractReference: ManifestContractReferenceSchema = Type.Object({
   id: Type.String({ minLength: 1, maxLength: 200 }),
   kind: Type.Union([Type.Literal("operation"), Type.Literal("capability"), Type.Literal("state")]),
   package: Type.String({ minLength: 1, maxLength: 214 }), version: Type.String({ minLength: 1, maxLength: 128 }),
@@ -66,7 +78,7 @@ const contractReference = Type.Object({
 }, closed)
 const operation = Type.Object({
   ...opened, input: jsonSchema, output: jsonSchema,
-  allow: list(Type.Union([Type.Literal("handle"), Type.Literal("check"), Type.Literal("wrap"), Type.Literal("observe"), Type.Literal("replace")])),
+  allow: Type.Union([list(Type.Union([Type.Literal("handle"), Type.Literal("check"), Type.Literal("wrap"), Type.Literal("observe"), Type.Literal("replace")])), Type.Tuple([Type.Literal("collect")])]),
   uses: list(needUse),
   contractReferences: optional(Type.Object({ format: Type.Literal(1), entries: Type.Array(Type.Union([
     contractReference, Type.Object({ id: Type.String({ minLength: 1, maxLength: 200 }), kind: Type.Literal("operation"), local: Type.Literal(true) }, closed),

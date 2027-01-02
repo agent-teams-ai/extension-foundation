@@ -19,13 +19,14 @@ export interface RequestOrigin {
   readonly area: string
   readonly subject: Subject
   readonly caller?: { readonly plugin: string; readonly version: string; readonly contribution: string }
+  readonly installationId?: string
   readonly signal: AbortSignal
   readonly limits: readonly Json[]
 }
 
 /** The value of a secret of one plugin, and the origins the person agreed to. */
 export type ReadSecret = (
-  key: { readonly area: string; readonly plugin: string },
+  key: { readonly area: string; readonly plugin: string; readonly installationId: string },
   subject: Subject,
   name: string,
   signal: AbortSignal,

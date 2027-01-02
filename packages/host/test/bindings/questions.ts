@@ -7,5 +7,6 @@ export const questionsBindings: readonly Binding[] = [
   row("grants", "grants/memory"),
   row("history", "history/memory"),
   row("rights", "rights/memory"),
+  row("session", "test-session/default"),
   row("storage", "storage/memory"),
 ]

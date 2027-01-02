@@ -1,12 +1,20 @@
+import { canonicalJson, operationShape } from "@extension-foundation/core"
 import { Cause, Effect, Exit, Layer, Logger, ManagedRuntime } from "effect"
 import { HostRoots, prepareHost } from "./composition/host.root.ts"
+import { areaConnection } from "./composition/area-connection.ts"
+import { hostCloser } from "./composition/close-host.ts"
 import type { ApplicationEvents } from "./features/actions/composition/actions.contracts.ts"
 import type { AreaCommands } from "./features/commands/contracts/commands.ts"
 import { HostError } from "./features/commands/contracts/host-error.ts"
-import type { Area, Host, HostOptions } from "./features/commands/contracts/host.ts"
-import type { Schedule } from "./features/running/contracts/running.ts"
-import type { Send } from "./features/network/application/ports/request.ts"
+import type { DefinedCallable, In, Out, Json } from "@extension-foundation/core"
+import { Type } from "typebox"
+import { Value } from "typebox/value"
+import type { HostOptions } from "./features/commands/contracts/host.ts"
+import type { Area, Host } from "./public-host.ts"
 import { hostError } from "./host-errors.ts"
+import { isApplicationCollection } from "./application-collection.ts"
+import type { Schedule } from "./features/running/contracts/schedule.ts"
+import type { Send } from "./features/network/application/ports/request.ts"
 
 // `defineEvent` keeps the id and the schema on the value; other described values are not events.
 const eventsOf = (events: readonly object[]): ApplicationEvents =>
@@ -40,13 +48,29 @@ const permissionsOf = (run: Run, commands: AreaCommands): PermissionMethods => (
 })
 
 // The names of the commands are the names of the public methods; only `items` and `call` differ.
-const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Area => {
-  const area: Area = {
-    preview: (source) => run(commands.preview(source)),
-    install: (preview, by) => run(commands.install(preview, by)),
+const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Omit<Area, "connect"> => {
+  const access = { connection: undefined, current: () => !closed() }
+  const callTyped = async <O extends DefinedCallable>(operation: O, input: In<O>, by: Parameters<Area["call"]>[2], options?: Parameters<Area["call"]>[3]): Promise<Out<O>> => {
+    const shape = operationShape(operation)
+    if (!Value.Check(Type.Unsafe<Json>(shape.input), input)) {throw new HostError("bad-value")}
+    const expected = { input: canonicalJson(shape.input), output: canonicalJson(shape.output) }
+    const open = options?.open
+    const value = await run(commands.call(shape.id, input, { by, ...(open === undefined ? {} : { open }), expected }), options?.signal)
+    if (!Value.Check(Type.Unsafe<Out<O>>(shape.output), value)) {throw new HostError("bad-value")}
+    return value
+  }
+  const area: Omit<Area, "connect"> = {
+    preview: (source, by) => run(commands.preview(source, by, access)),
+    install: (preview, by, choice) => run(commands.install(preview, by, choice ?? "fresh", access)),
+    update: (preview, by) => run(commands.update(preview, by, access)),
+    previewRollback: (plugin, by) => run(commands.previewRollback(plugin, by, access)),
+    rollback: (preview, by, data) => run(commands.rollback(preview, by, data ?? "keep", access)),
     enable: (plugin, revision, by) => run(commands.enable(plugin, revision, by)),
     disable: (plugin, revision, by) => run(commands.disable(plugin, revision, by)),
-    remove: (plugin, revision, data, by) => run(commands.remove(plugin, revision, data, by)),
+    previewRemoval: (plugin, by) => run(commands.previewRemoval(plugin, by, access)),
+    remove: (preview, by, choice) => run(commands.remove(preview, by, choice ?? "keep", access)),
+    inspectChoice: (target, contribution, by) => run(commands.inspectChoice(target, contribution, by, access)),
+    chooseReviewed: (preview, choice, by) => run(commands.chooseReviewed(preview, choice, by, access)),
     choose: (target, contribution, by) => run(commands.choose(target, contribution, by)),
     order: (target, contributions, by) => run(commands.order(target, contributions, by)),
     list: () => run(commands.list()),
@@ -56,10 +80,14 @@ const areaOf = (run: Run, commands: AreaCommands, closed: () => boolean): Area =
       }
       return commands.items(place)
     },
-    call: (operation, input, by, options) =>
-      run(commands.call(operation, input, by, options?.open), options?.signal),
+    call: (operation, input, by, options) => {
+      const open = options?.open
+      return run(commands.call(operation, input, { by, ...(open === undefined ? {} : { open }) }), options?.signal)
+    },
+    callTyped,
     emit: (event, data, options) => run(commands.emit(event, data, options)),
     relations: () => run(commands.relations()),
+    operation: (plugin, operation, by) => run(commands.operation(plugin, operation, by)),
     diagnostics: () => run(commands.diagnostics()),
     ...permissionsOf(run, commands),
   }
@@ -86,8 +114,15 @@ export async function openHostRuntime<Services>(
   if (prepared.status !== "prepared") {
     throw new Error("the Host composition is invalid")
   }
-  const { storage, files, capabilities, sources = [], events = [], rights, history, secrets, network } = options
+  const { storage, files, capabilities, sources = [], events = [], applicationCollections = [], rights, history, secrets, network } = options
   const applicationEvents = eventsOf(events)
+  const ids = new Set<string>()
+  for (const collection of applicationCollections) {
+    if (!isApplicationCollection(collection)) {throw new TypeError("applicationCollections requires applicationCollection declarations")}
+    const key = JSON.stringify([collection.area, collection.id])
+    if (ids.has(key) || capabilities.list().some((entry) => entry.id === collection.id)) {throw new HostError("application-owner-conflict")}
+    ids.add(key)
+  }
   const inputs = {
     storage: { "extension-foundation/host/storage": storage },
     files: { "extension-foundation/host/files": files },
@@ -99,16 +134,30 @@ export async function openHostRuntime<Services>(
     history: { "extension-foundation/host/plugin-history": history },
     secrets: { "extension-foundation/host/secret-store": secrets },
     events: { "extension-foundation/host/application-events": applicationEvents },
+    collections: { "extension-foundation/host/application-collections": Object.freeze([...applicationCollections]) },
     sources: { "extension-foundation/host/package-sources": sources },
   }
   // The standard output belongs to the application: the warnings of the Host go to the error output.
   const toStderr = Layer.succeed(Logger.LogToStderr, true)
   const layer = prepared.prepared.layer(HostRoots, { inputs }).pipe(Layer.provideMerge(toStderr), Layer.provideMerge(services))
   const runtime = ManagedRuntime.make(layer)
-  const { commands } = await runtime.runPromise(HostRoots)
+  const start = await runtime.runPromiseExit(HostRoots)
+  if (Exit.isFailure(start)) {
+    const cause = Cause.squash(start.cause)
+    const reasons = Cause.prettyErrors(start.cause)
+    // A failed build has already unwound its scope; the runtime still owns disposal.
+    try { await runtime.dispose() } catch (cleanup) {
+      throw new AggregateError([...reasons, start.cause, cleanup], "Host startup cleanup failed", { cause: cleanup })
+    }
+    // A compound Cause can include a failed finalizer. Keep it visible to the caller.
+    if (reasons.length !== 1 || Cause.hasInterrupts(start.cause)) {throw new AggregateError([...reasons, start.cause], "Host startup cleanup failed", { cause })}
+    throw cause
+  }
+  const { commands, connections } = start.value
+  let closing = false
   // Everything runs in the runtime; once it is gone, the answer is that the Host is closed.
   const run: Run = async (work, signal) => {
-    if (commands.closed()) {
+    if (closing || commands.closed()) {
       throw new HostError("host-closed")
     }
     const exit = await runtime.runPromiseExit(work, signal === undefined ? {} : { signal })
@@ -121,21 +170,21 @@ export async function openHostRuntime<Services>(
     throw hostError(Cause.squash(exit.cause))
   }
   const areas = new WeakMap<AreaCommands, Area>()
+  const close = hostCloser({
+    stopAdmission: () => { closing = true },
+    connections: () => runtime.runPromise(connections.close()),
+    commands: () => runtime.runPromise(commands.close),
+    dispose: () => runtime.dispose(),
+  })
   const host = Object.freeze({
     area: async (id: string) => {
       const known = await run(commands.area(id))
-      const area = areas.get(known) ?? areaOf(run, known, commands.closed)
+      if (closing) {throw new HostError("host-closed")}
+      const area = areas.get(known) ?? Object.freeze({ ...areaOf(run, known, () => closing || commands.closed()), ...areaConnection({ run, connections, area: id }) })
       areas.set(known, area)
       return area
     },
-    close: async () => {
-      if (commands.closed()) {
-        throw new HostError("host-closed")
-      }
-      const report = await runtime.runPromise(commands.close)
-      await runtime.dispose()
-      return report
-    },
+    close,
   } satisfies Host)
   return { host, run: <A, E>(work: Effect.Effect<A, E, Services>) => runtime.runPromise(work) }
 }

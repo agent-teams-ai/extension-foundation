@@ -4,7 +4,7 @@ import { Effect } from "effect"
 import { contribution, manifest } from "./manifests.ts"
 import { active, cause, withActions, world } from "./support.ts"
 import type { World } from "./support.ts"
-import type { Actions } from "../../../src/features/actions/contracts/actions.ts"
+import type { TestActions as Actions } from "./support.ts"
 
 const choices = { revision: 1, picked: {}, order: {} }
 const event = "acme/app/ping"

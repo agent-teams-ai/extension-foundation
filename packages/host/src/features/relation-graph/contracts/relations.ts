@@ -2,7 +2,7 @@ export type NodeKind = "plugin" | "place" | "item" | "operation" | "event" | "st
 /** A manifest does not say what it observes: a target that no active plugin opens is an `operation`. */
 export interface GraphNode { readonly id: string; readonly kind: NodeKind; readonly missing?: true }
 export type LinkKind =
-  | "opens" | "add" | "change" | "check" | "wrap" | "replace" | "observe" | "handle" | "uses" | "requires"
+  | "opens" | "add" | "change" | "collect" | "check" | "wrap" | "replace" | "observe" | "handle" | "uses" | "requires"
 export interface GraphLink {
   readonly from: string
   readonly to: string

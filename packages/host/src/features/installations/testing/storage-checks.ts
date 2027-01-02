@@ -91,6 +91,58 @@ const missingRecordHasNoRevision = async (storage: PluginStorage) => {
   same(await storage.read("state", "a/"), undefined)
 }
 
+const revisionsSurviveRecreation = async (storage: PluginStorage) => {
+  const first = await add(storage, "a/")
+  if (!first.saved) {throw new Error("storage check: missing first save")}
+  same(await storage.remove("state", "a/", first.revision), true)
+  const next = await add(storage, "a/", "new lifetime")
+  if (!next.saved) {throw new Error("storage check: missing replacement")}
+  same(next.revision > first.revision, true)
+  same((await storage.save({ kind: "state", key: "a/", value: "stale", expected: first.revision })).saved, false)
+  same(await storage.remove("state", "a/", first.revision), false)
+  same((await storage.read("state", "a/"))?.value, "new lifetime")
+}
+
+const conditionalSlot = async (storage: PluginStorage) => {
+  const slots = storage.installationSlots
+  const owner = await slots.claim()
+  try {
+    const absent = await slots.observe("a/", owner, { vacant: true })
+    const first = await slots.compare({ key: "a/", owner, condition: absent.condition, value: { lifetime: "first" } })
+    if (!first.saved) {throw new Error("storage check: missing conditional save")}
+    const vacant = await slots.compare({ key: "a/", owner, condition: first.condition, value: { vacant: true } })
+    if (!vacant.saved) {throw new Error("storage check: missing conditional vacancy")}
+    same((await slots.compare({ key: "a/", owner, condition: absent.condition, value: { lifetime: "delayed create" } })).saved, false)
+    same((await slots.compare({ key: "a/", owner, condition: first.condition, value: { lifetime: "delayed update" } })).saved, false)
+    const fresh = await slots.compare({ key: "a/", owner, condition: vacant.condition, value: { lifetime: "second" } })
+    same(fresh.saved, true)
+    same((await slots.observe("a/", owner, null)).value, { lifetime: "second" })
+  } finally {
+    await slots.release(owner)
+  }
+}
+
+const lostSlotReply = async (storage: PluginStorage) => {
+  const slots = storage.installationSlots
+  const owner = await slots.claim()
+  try {
+    const at = await slots.observe("a/", owner, { vacant: true })
+    try {
+      const lostReply = async () => {
+        await slots.compare({ key: "a/", owner, condition: at.condition, value: { selected: "B", receipt: "T" } })
+        throw new Error("lost reply")
+      }
+      await lostReply()
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== "lost reply") {throw error}
+    }
+    same((await slots.observe("a/", owner, null)).value, { selected: "B", receipt: "T" })
+    same((await slots.compare({ key: "a/", owner, condition: at.condition, value: { selected: "A" } })).saved, false)
+  } finally {
+    await slots.release(owner)
+  }
+}
+
 /** What every `PluginStorage` must do; each check gets an empty one. Run them with any test runner. */
 export function storageChecks(
   create: () => Promise<{ storage: PluginStorage; dispose: () => Promise<void> }>,
@@ -103,6 +155,9 @@ export function storageChecks(
     "kinds are separate and values are kept": kindsAndValues,
     "save, read and list report one revision": oneRevisionEverywhere,
     "a numeric revision is refused for a missing record": missingRecordHasNoRevision,
+    "stale numeric save and delete cannot change a recreated record": revisionsSurviveRecreation,
+    "conditional slots retain vacancy and refuse old absence or write conditions": conditionalSlot,
+    "a lost publication reply is recovered from the exact durable slot": lostSlotReply,
   })
   return checks.map(([name, check]) => ({
     name,

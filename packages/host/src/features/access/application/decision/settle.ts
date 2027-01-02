@@ -17,7 +17,9 @@ const takeOnce = (run: Run) =>
   Effect.gen(function* () {
     for (const [id, key] of run.once) {
       // A port answer: only exactly `true` takes it.
-      const taken: unknown = yield* guarded(() => run.env.grants.use(key, id, run.request.cause.root), "storage")
+      const taken: unknown = yield* guarded(() => run.proof === undefined
+        ? run.env.grants.use(key, id, run.request.cause.root)
+        : key.plugin === run.proof.plugin ? run.proof.use(id) : Effect.succeed(false), "storage")
       if (taken !== true) {
         return id
       }
@@ -25,9 +27,9 @@ const takeOnce = (run: Run) =>
     return null
   })
 
-const judged = (env: Env, request: AccessRequest, excluded: ReadonlySet<string>): Effect.Effect<Settled, Refused> =>
+const judged = (env: Env, request: AccessRequest, excluded: ReadonlySet<string>, proof?: Run["proof"]): Effect.Effect<Settled, Refused> =>
   Effect.gen(function* () {
-    const run = yield* startRun(env, request, excluded)
+    const run = yield* startRun(env, request, excluded, proof)
     const { target, input, caller, takesPart } = request
     const granted = yield* check(run, {
       target,
@@ -43,12 +45,12 @@ const judged = (env: Env, request: AccessRequest, excluded: ReadonlySet<string>)
     // As if that grant did not exist.
     return lost === null
       ? { kind: "granted", granted }
-      : yield* judged(env, request, new Set([...excluded, lost]))
+      : yield* judged(env, request, new Set([...excluded, lost]), proof)
   })
 
 /** Steps 1 to 6. Whatever goes wrong on the way refuses. */
-export const settle = (env: Env, request: AccessRequest): Effect.Effect<Settled> =>
-  Effect.suspend(() => judged(env, request, new Set())).pipe(
+export const settle = (env: Env, request: AccessRequest, proof?: Run["proof"]): Effect.Effect<Settled> =>
+  Effect.suspend(() => judged(env, request, new Set(), proof)).pipe(
     Effect.catchCause((failure) => {
       if (Cause.hasInterruptsOnly(failure)) {
         return Effect.interrupt

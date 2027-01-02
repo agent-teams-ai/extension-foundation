@@ -1,3 +1,4 @@
+import { installationOf } from "../../../src/features/installations/testing/installation.ts"
 import { readFileSync } from "node:fs"
 import type {
   DescribedCapability, Manifest, ManifestContribution, ManifestOperation, ManifestSetting, ManifestState, NeedUse,
@@ -68,10 +69,10 @@ export const noChoices: Choices = { revision: 0, picked: {}, order: {} }
 
 export const active = (value: Manifest): ActivePlugin => ({
   manifest: value,
-  installation: {
+  installation: installationOf({
     key: { area: "team", plugin: value.id }, revision: 1, version: value.version,
     digest: `sha256:${value.id}`, source: "file:x", enabled: true, runsAs: { kind: "person", id: "alice" },
-  },
+  }),
 })
 
 const owner = { authority: "extension-foundation", path: ["host"] }

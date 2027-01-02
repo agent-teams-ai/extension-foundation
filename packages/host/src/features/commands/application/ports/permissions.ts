@@ -5,7 +5,7 @@ import type { Choices, PluginKey, Subject } from "./records.ts"
 import type { ActivePlugin } from "./runtime.ts"
 
 export interface Problem {
-  readonly code: "need-without-object" | "open-capability" | "bad-limit" | "bad-on" | "read-only" | "name-taken"
+  readonly code: "need-without-object" | "open-capability" | "bad-limit" | "bad-on" | "read-only" | "name-taken" | "incompatible-target"
   readonly at: string
   readonly need: string
 }
@@ -14,7 +14,7 @@ export interface Names {
     readonly manifests: readonly Manifest[]
     readonly rename: (id: string) => string
   }
-  readonly check: (manifest: Manifest, active: readonly Manifest[]) => readonly Problem[]
+  readonly check: (area: string, manifest: Manifest, active: readonly Manifest[]) => readonly Problem[]
 }
 
 /** What this layer reads of a permission item. */
@@ -59,7 +59,7 @@ export interface Grant {
 }
 export interface Grants<Held extends Grant> {
   readonly of: (key: PluginKey) => Effect.Effect<{ readonly grants: readonly Held[]; readonly trusted: readonly string[] }, Failure>
-  readonly add: (key: PluginKey, grants: readonly Grant[]) => Effect.Effect<void, Failure>
+  readonly add: (key: PluginKey, grants: readonly Grant[], origin: "claim" | "direct") => Effect.Effect<void, Failure>
   readonly revoke: (key: PluginKey, ids: readonly string[]) => Effect.Effect<void, Failure>
   readonly trust: (key: PluginKey, whom: string, on: boolean) => Effect.Effect<void, Failure>
   readonly removeAll: (key: PluginKey) => Effect.Effect<void, Failure>
@@ -97,6 +97,7 @@ export interface Rights {
 
 export type Values = { readonly [name: string]: Json }
 export interface Settings {
+  readonly saveAdmitted: (key: PluginKey, subject: Subject, write: { readonly values: Values; readonly shown?: { readonly [secret: string]: readonly string[] }; readonly installationId: string; readonly installationRevision: number }, authorize: () => Promise<boolean>) => Effect.Effect<void, Failure>
   readonly read: (key: PluginKey, subject: Subject) => Effect.Effect<Values, Failure>
   readonly save: (key: PluginKey, subject: Subject, values: Values, shown?: { readonly [secret: string]: readonly string[] }) => Effect.Effect<void, Failure>
   readonly removeAll: (key: PluginKey, what: "secrets" | "all") => Effect.Effect<void, Failure>
@@ -113,9 +114,9 @@ export interface Decided {
 export interface Activities<Entry> {
   readonly decided: (line: Decided) => Effect.Effect<void, Failure>
   readonly activities: (
-    filter: { readonly area: string; readonly plugin?: string; readonly object?: ObjectId; readonly before?: number },
+    filter: { readonly area: string; readonly plugin?: string; readonly object?: ObjectId; readonly before?: number; readonly cursor?: { readonly scope: string; readonly at: number; readonly id: string } },
     limit: number,
-  ) => Effect.Effect<readonly Entry[], Failure>
+  ) => Effect.Effect<{ readonly activities: readonly Entry[]; readonly next?: { readonly scope: string; readonly at: number; readonly id: string }; readonly partial: boolean }, Failure>
 }
 
 /** The neighbours of the commands that are about who may do what. */

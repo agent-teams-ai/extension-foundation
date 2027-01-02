@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -51,6 +52,35 @@ test(
     const report = await runChecker(repositoryRoot);
     assert.equal(report.exitCode, 0, JSON.stringify(report));
     assert.equal(report.summary.errors, 0, JSON.stringify(report));
+
+    const root = await checkerFixture();
+    try {
+      // The real workspace package must survive isolation, including its named
+      // source exports. Locked dependencies are installed anew in this root.
+      const hana = "fixtures/plugins/hana-desk";
+      for (const path of ["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", ".npmrc",
+        `${hana}/package.json`, `${hana}/contract.ts`, `${hana}/draft-memory.ts`, `${hana}/draft-save.ts`]) {
+        assert.deepEqual(await readFile(join(root, path)), await readFile(join(repositoryRoot, path)), path);
+      }
+      const fromNotes = createRequire(join(root, "fixtures/notes/package.json"));
+      for (const exported of ["contract", "draft-memory", "draft-save"]) {
+        assert.equal(await realpath(fromNotes.resolve(`@hana/desk/${exported}`)),
+          await realpath(join(root, hana, `${exported}.ts`)));
+      }
+      assert.equal(await realpath(join(root, "fixtures/notes/node_modules/@hana/desk")),
+        await realpath(join(root, hana)), "workspace links belong to the isolated fixture");
+      const isolated = await runChecker(root);
+      assert.equal(isolated.exitCode, 0, JSON.stringify(isolated));
+      assert.equal(isolated.summary.errors, 0, JSON.stringify(isolated));
+
+      // Installed scoped dependencies are excluded, but an actual governed
+      // source link still fails closed before a second installation can start.
+      await symlink(join(root, "package.json"), join(root, hana, "zz-source-link.ts"));
+      await assert.rejects(createSourceBoundaryFixture(root),
+        /selected source is not a regular file or directory: fixtures\/plugins\/hana-desk\/zz-source-link\.ts/u);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   },
 );
 

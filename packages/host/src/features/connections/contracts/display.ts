@@ -1,0 +1,10 @@
+import type { ConnectionDisplayPolicy as VisibilityPolicy } from "../../commands/contracts/connection.ts"
+import type { ClaimFacet, ClaimScope } from "./claim.ts"
+
+/** Server-only attachment policy; delivery remains owned by this connection. */
+export interface ConnectionDisplayPolicy<Assets> extends VisibilityPolicy {
+  readonly assets?: Assets
+  /** Trusted application-only opt-in, only when an asset owner is configured. */
+  readonly claims?: (facet: ClaimFacet) => void
+  readonly claimScope?: ClaimScope
+}

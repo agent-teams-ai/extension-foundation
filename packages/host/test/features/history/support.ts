@@ -1,3 +1,4 @@
+import { installationOf } from "../../../src/features/installations/testing/installation.ts"
 import { declareModule } from "@get-modular/assembly"
 import { required } from "@get-modular/core"
 import { effectFor, group, implement } from "@get-modular/effect"
@@ -42,6 +43,7 @@ export const world = (kept: PluginHistory = createMemoryHistory()) => {
       return kept.append(line)
     },
     query: (filter, limit) => kept.query(filter, limit),
+    scan: (filter, limit) => kept.scan(filter, limit),
     prune: (rule) => {
       seen.pruned.push(rule)
       return seen.pruneHangs ? new Promise<void>(() => {}) : kept.prune(rule)
@@ -49,13 +51,15 @@ export const world = (kept: PluginHistory = createMemoryHistory()) => {
   }
   const unused = () => Effect.die("unused")
   const installations: Installations = {
+    pending: () => Effect.die("unexpected pending inventory"),
+    observe: unused, reserve: unused, reserveAdmitted: unused, resume: unused, complete: unused, completeAdmitted: unused, outcome: unused,
     get: unused, manifest: unused, create: unused, save: unused, remove: unused, choices: unused, saveChoices: unused,
     list: () =>
       Effect.suspend(() =>
         seen.listFails
           ? Effect.die(new Error("no installations"))
           : Effect.succeed({
-            items: seen.installed.map((plugin) => ({
+            items: seen.installed.map((plugin) => installationOf({
               key: { area: "team", plugin }, revision: 1, version: "1.0.0", digest: "d", source: "s", enabled: true,
               runsAs: { kind: "person" as const, id: "ann" },
             })),

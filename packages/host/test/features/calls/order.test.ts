@@ -9,6 +9,7 @@ import type { AccessRequest } from "../../../src/features/access/index.ts"
 const refuse = async (script: Script, value: AccessRequest) => {
   const fakes = neighbours(script)
   const failure = await withCalls(fakes, (calls) => Effect.flip(calls.call(value)))
+  assert.deepEqual(fakes.seen.started, [], "refused admission must not start history")
   const { code, retry, detail } = failure
   const { described, decided, ran, answered } = fakes.seen
   return { code, retry, detail, later: [described, decided.length, ran.length + answered.length] }
@@ -30,8 +31,8 @@ test("every step refuses before any later step is called", async () => {
       { code: "denied", retry: "never", detail: undefined, later: [1, 1, 0] }],
     ["access breaks", { decide: () => Effect.die(new Error("broken")) }, request(),
       { code: "denied", retry: "never", detail: undefined, later: [1, 1, 0] }],
-    ["deadline passed", {}, request(operation, { deadline: 0 }),
-      { code: "timeout", retry: "later", detail: undefined, later: [1, 1, 0] }],
+    ["pre-auth deadline passed", { rootOpening: () => Effect.die("an expired capture must not open a root") }, request(operation, { deadline: 0 }),
+      { code: "timeout", retry: "later", detail: undefined, later: [1, 0, 0] }],
   ]
   for (const [name, script, value, expected] of cases) {
     assert.deepEqual(await refuse(script, value), expected, name)

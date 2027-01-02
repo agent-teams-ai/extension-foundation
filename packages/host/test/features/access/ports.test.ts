@@ -29,6 +29,20 @@ const run = async (given: Script) => {
   return { decision, ...fakes }
 }
 
+test("a missing actual caller binding never falls back to the current facts for a settings limit", async () => {
+  let reads = 0
+  const fakes = neighbours(script({ read: () => { reads += 1; return Effect.succeed({ host: "fresh.example" }) } }))
+  await withAccess(fakes, (access) => Effect.gen(function* () {
+    yield* access.refresh("team", facts({ contributions: [contributionOf("acme/notes/main", [sending])],
+      installations: [{ plugin: "acme/notes", installationId: "fresh" }],
+    }))
+    const { installationId: _missing, ...unbound } = request(send, { input })
+    assert.equal(outcome(yield* access.decide(unbound)), "never")
+    assert.equal(reads, 0)
+    assert.equal(fakes.seen.asked.length, 0)
+  }))
+})
+
 test("with every port working the request is allowed", async () => {
   const { decision, seen } = await run(script())
   assert.deepEqual(decision, { allowed: true, limits: [{ to: "a.example" }], objects: "every" })

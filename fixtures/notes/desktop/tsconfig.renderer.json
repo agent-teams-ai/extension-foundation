@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024", "DOM"],
+    "types": [],
+    "paths": {
+      "@notes/app-contract": ["../node_modules/@notes/app-contract/dist/index.d.ts"],
+      "typebox": ["../node_modules/typebox"]
+    },
+    "jsx": "react-jsx"
+  },
+  "include": ["renderer.tsx", "components.tsx", "renderer-scope.types.ts"]
+}

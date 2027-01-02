@@ -4,6 +4,7 @@ import type { Scope } from "effect"
 import type { StateValue } from "../ports/installation.ts"
 
 export interface Subscription {
+  readonly owner: { readonly installationId: string; readonly generationId: string; readonly data: string }
   readonly listener: () => void
 }
 /** One per record key while somebody writes or watches it. */
@@ -16,6 +17,8 @@ export interface Cell {
 }
 /** What the module keeps in memory. */
 export interface StateMemory {
+  readonly watchEpoch: Map<string, symbol>
+  readonly staging: Set<string>
   readonly cells: RcMap.RcMap<string, Cell>
   readonly live: Map<string, Cell>
   readonly session: Map<string, StateValue>
@@ -53,7 +56,7 @@ export const makeStateMemory: Effect.Effect<StateMemory, never, Scope.Scope> = E
       }
     }),
   )
-  return { cells, live, session: new Map(), manifests: new Map() }
+  return { watchEpoch: new Map(), staging: new Set(), cells, live, session: new Map(), manifests: new Map() }
 })
 
 /** Calls the listeners one by one; a throwing one is reported and does not stop the others. */

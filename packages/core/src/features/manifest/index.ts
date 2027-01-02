@@ -1,7 +1,7 @@
 export { canonicalJson } from "./canonical-json.ts";
 export { isExportName } from "./export-name.ts";
 export { manifestSchema } from "./schema.ts";
-export type { ManifestContractDependencySchema } from "./schema.ts";
+export type { ManifestContractDependencySchema, ManifestContractReferenceSchema } from "./schema.ts";
 export { schemaWords } from "./schema-words.ts";
 export type {
   EffectKind, Json, JsonSchema, Manifest, ManifestAction, ManifestContribution, ManifestEvent, ManifestItem,
@@ -16,7 +16,13 @@ export { manifestLimits } from "./limits.ts";
 export type { ManifestReading } from "./read-manifest.ts";
 export { limitCovers } from "./limit-covers.ts";
 
-export { dataPlan, stateMapping } from "./data-plan.ts";
-export type { DataPlan, DataProblem, StatePair, StateMapping } from "./data-plan.ts";
+export type { DataPlan, DataProblem } from "./data-plan.ts";
 
-export { isPublicSettingSchema, isPublicSettingSource } from "./public-settings.ts"
+export { dataPlan, stateMapping } from "./data-plan.ts";
+export type { StatePair, StateMapping } from "./data-plan.ts";
+export { olderValue } from "./older-value.ts";
+export type { OlderValue } from "./older-value.ts";
+
+export { collectionOutput } from "./collection-output.ts";
+export { matchesCollectionTarget } from "./collection-target.ts";
+export { isPublicSettingSchema, isPublicSettingSource } from "./public-settings.ts";

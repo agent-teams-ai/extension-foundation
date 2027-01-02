@@ -30,6 +30,9 @@ catalogs:
     '@get-modular/effect':
       specifier: 0.4.0
       version: 0.4.0
+    '@get-modular/observation':
+      specifier: 0.3.0
+      version: 0.3.0
     '@get-modular/resources':
       specifier: 0.3.0
       version: 0.3.0
@@ -66,6 +69,9 @@ catalogs:
     '@types/semver':
       specifier: 7.7.1
       version: 7.7.1
+    '@types/ws':
+      specifier: 8.18.2
+      version: 8.18.2
     ajv:
       specifier: 8.20.0
       version: 8.20.0
@@ -129,6 +135,9 @@ catalogs:
     typescript:
       specifier: 7.0.2
       version: 7.0.2
+    ws:
+      specifier: 8.23.4
+      version: 8.23.4
     yaml:
       specifier: 2.9.0
       version: 2.9.0
@@ -282,6 +291,12 @@ importers:
       '@notes/app-contract':
         specifier: workspace:*
         version: link:../notes-contract
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
       typebox:
         specifier: 'catalog:'
         version: 1.4.12
@@ -289,18 +304,42 @@ importers:
       '@extension-foundation/kit':
         specifier: workspace:*
         version: link:../../packages/kit
+      '@hana/desk':
+        specifier: workspace:*
+        version: link:../plugins/hana-desk
       '@types/better-sqlite3':
         specifier: 'catalog:'
         version: 9.6.0
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
+      '@types/ws':
+        specifier: 'catalog:'
+        version: 8.18.2
+      electron:
+        specifier: 'catalog:'
+        version: 45.5.0(supports-color@8.1.1)
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       node-or-bun:
         specifier: 'catalog:'
         version: 0.3.0
+      playwright:
+        specifier: 'catalog:'
+        version: 1.65.1
       tar:
         specifier: 'catalog:'
         version: 8.2.1
+      ws:
+        specifier: 'catalog:'
+        version: 8.23.4
 
   fixtures/notes-contract:
     dependencies:
@@ -310,6 +349,28 @@ importers:
       typebox:
         specifier: 'catalog:'
         version: 1.4.12
+
+  fixtures/plugins/hana-desk:
+    dependencies:
+      '@extension-foundation/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
+      '@notes/app-contract':
+        specifier: workspace:*
+        version: link:../../notes-contract
+      typebox:
+        specifier: 'catalog:'
+        version: 1.4.12
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
 
   fixtures/pubgrub-wasm-spike:
     devDependencies:
@@ -413,6 +474,12 @@ importers:
       '@get-modular/effect':
         specifier: 'catalog:'
         version: 0.4.0(@get-modular/assembly@0.9.0)(@get-modular/conformance@0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0))(@get-modular/core@0.9.0)(effect@4.2.2)
+      '@get-modular/observation':
+        specifier: 'catalog:'
+        version: 0.3.0(@get-modular/resources@0.3.0)
+      '@get-modular/resources':
+        specifier: 'catalog:'
+        version: 0.3.0
       effect:
         specifier: 'catalog:'
         version: 4.2.2
@@ -432,9 +499,30 @@ importers:
       '@get-modular/conformance':
         specifier: 'catalog:'
         version: 0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)
+      '@types/jsdom':
+        specifier: 'catalog:'
+        version: 30.0.0
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: 'catalog:'
+        version: 19.3.0(@types/react@19.3.4)
       '@types/semver':
         specifier: 'catalog:'
         version: 7.7.1
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
+      jsdom:
+        specifier: 'catalog:'
+        version: 31.3.0
+      react:
+        specifier: 'catalog:'
+        version: 19.3.1
+      react-dom:
+        specifier: 'catalog:'
+        version: 19.3.1(react@19.3.1)
 
   packages/kit:
     dependencies:
@@ -1131,6 +1219,12 @@ packages:
     peerDependenciesMeta:
       '@get-modular/conformance':
         optional: true
+
+  '@get-modular/observation@0.3.0':
+    resolution: {integrity: sha512-FWrIiQMUx7bs68dqCubZ53M4V2q/PBRsm/aFwVR/+i6S/2ldKCutSeQ8MZd+eRFWnhaBUsIVoHLzJu6IHyQHEw==}
+    engines: {node: '>=24.18.0 <25 || >=26.10.0 <27'}
+    peerDependencies:
+      '@get-modular/resources': ^0.3.0
 
   '@get-modular/resources@0.3.0':
     resolution: {integrity: sha512-+iYMhlWc+BdghulCrjQDyEZKwLam2lCM9/fMOiiLq6zVNlI7AYKUx/Rw0c14Xqx8oeTkbEp7dccdp0RJniD1vA==}
@@ -2060,6 +2154,9 @@ packages:
 
   '@types/unist@2.0.11':
     resolution: {integrity: sha512-CmBKiL6NNo/OqgmMn95Fk9Whlp2mtvIv+KNpQKN2F4SjvrEesubTRWGYSg+BnWZOnlCaSTU1sMpsBOzgbYhnsA==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript-eslint/scope-manager@8.73.0':
     resolution: {integrity: sha512-/TjD738Iq2rzj5z0ixVOi+TsvgjAzZPLPaH1yWdDBytR/HTR5gMpyYWZeCe5WTQZLwk3ho8AV7U3muoQCRtXBQ==}
@@ -3304,6 +3401,18 @@ packages:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
     engines: {node: '>=0.10.0'}
 
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xdg-basedir@5.1.0:
     resolution: {integrity: sha512-GCPAHLvrIH13+c0SuacwvRYj2SxJXQ4kaVTT5xgL3kPrz56XxkF21IGhjSE1+W0aw7gpBWRGXLCPnPby6lSpmQ==}
     engines: {node: '>=12'}
@@ -3914,6 +4023,10 @@ snapshots:
     optionalDependencies:
       '@get-modular/conformance': 0.7.0(@get-modular/assembly@0.9.0)(@get-modular/core@0.9.0)(@get-modular/resources@0.3.0)
 
+  '@get-modular/observation@0.3.0(@get-modular/resources@0.3.0)':
+    dependencies:
+      '@get-modular/resources': 0.3.0
+
   '@get-modular/resources@0.3.0': {}
 
   '@humanfs/core@0.19.2':
@@ -4451,6 +4564,10 @@ snapshots:
   '@types/tough-cookie@4.0.5': {}
 
   '@types/unist@2.0.11': {}
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 24.13.3
 
   '@typescript-eslint/scope-manager@8.73.0':
     dependencies:
@@ -5845,6 +5962,8 @@ snapshots:
       isexe: 2.0.0
 
   word-wrap@1.2.5: {}
+
+  ws@8.23.4: {}
 
   xdg-basedir@5.1.0: {}
 

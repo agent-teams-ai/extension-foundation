@@ -16,15 +16,20 @@ export const handled = <T>(answer: Promise<T>): Promise<T> => {
 export const refused = <T = never>(): Promise<T> => handled(Promise.reject<T>(unavailable()))
 
 /**
- * Starts `work` unless the signal already fired. Once it fires, the caller gets `cancelled`
- * at once; a later answer or error of `work` is dropped.
+ * Starts `work` unless the signal already fired. Cancellation defaults to `cancelled`.
+ * A trusted view adapter may preserve a typed uncertain outcome; external signal reasons are ignored.
  */
-export function whileLive<T>(signal: Signal, work: () => Promise<T>): Promise<T> {
+export function whileLive<T>(signal: Signal, work: () => Promise<T>, abortFailure?: () => CallError | undefined): Promise<T> {
   if (signal.aborted) {
     return refused()
   }
   return handled(new Promise<T>((resolve, reject) => {
-    const cancel = (): void => reject(new CallError("cancelled", "later"))
+    const cancel = (): void => {
+      try {
+        const failure = abortFailure?.()
+        reject(failure instanceof CallError ? failure : new CallError("cancelled", "later"))
+      } catch (error) { reject(error) }
+    }
     signal.addEventListener("abort", cancel, { once: true })
     const settled = (): void => signal.removeEventListener("abort", cancel)
     const started = (async () => await work())()
