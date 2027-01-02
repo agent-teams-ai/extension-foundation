@@ -1,0 +1,258 @@
+// Synthetic TEST only. One installed Workspace Host on one private PostgreSQL 19 owner.
+// S7 storage-owner qualification: writes through the storage seam, ownership loss with a
+// late write refused, recovery after restart on the same PG data, and two users/two areas.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import test from 'node:test'
+import { Client } from 'pg'
+import { HostError } from '@extension-foundation/host'
+import type { Capabilities, Rights, Subject } from '@extension-foundation/host'
+import { openWorkspaceStorage, type WorkspaceStorage } from './workspace/plugin-storage.ts'
+import { openWorkspaceApplication } from './workspace/application.ts'
+
+const socket = process.env['EF_WORKSPACE_TEST_SOCKET']
+const dataDirectory = process.env['EF_WORKSPACE_TEST_DATA_DIR']
+const keyFile = process.env['EF_WORKSPACE_TEST_KEY_FILE']
+const input = process.env['EF_C33_INPUT']
+const marker = process.env['EF_WORKSPACE_JOIN_MARKER']
+if (!socket || !dataDirectory || !keyFile || !input || !marker) {
+  throw new Error('private TEST PostgreSQL socket, data, key, archive input and marker required')
+}
+const config = { host: socket, database: 'postgres', user: 'ef_owner' }
+const alice: Subject = { kind: 'person', id: 'alice' }
+const bob: Subject = { kind: 'person', id: 'bob' }
+const ownerOf = (area: string): string => area === 'org-a' ? 'alice' : 'bob'
+const rights: Rights = Object.freeze({
+  revision: () => 0,
+  may: async (subject: Subject, area: string, questions: readonly { readonly action: string }[]) =>
+    questions.map(() => subject.kind === 'person' && subject.id === ownerOf(area)),
+  containers: async () => [],
+  background: async (area: string) => ({ kind: 'person' as const, id: ownerOf(area) }),
+})
+const hash = async (path: string): Promise<string> => createHash('sha256').update(await readFile(path)).digest('hex')
+const code = async (work: () => Promise<unknown>): Promise<string> => {
+  try { await work(); return 'done' } catch (error) { return error instanceof HostError ? error.code : String(error) }
+}
+const range = (area: string) => ({ from: area + '/', to: area + '0' })
+const until = async (check: () => Promise<boolean>, ms = 8000): Promise<boolean> => {
+  const deadline = Date.now() + ms
+  for (;;) {
+    if (await check()) return true
+    if (Date.now() >= deadline) return false
+    await new Promise(resolve => setTimeout(resolve, 25))
+  }
+}
+const capabilities: Capabilities = { list: () => [], run: async () => { throw new Error('s7-storage-owner-no-application-capability') } }
+
+test('S7 storage-owner qualification: seam writes, ownership loss with a late write refused, restart recovery and two users/two areas', { timeout: 600000 }, async t => {
+  const v1 = join(input, 'owner-ivy/plugin-counter/v-1.0.0/plugin.tgz')
+  const v2 = join(input, 'owner-ivy/plugin-counter/v-2.0.0/plugin.tgz')
+  assert.equal(await hash(v1), '9b2a5e10d407e39b9532f9f706b0ef94d3d6f55b11926c5859cd5d8a3c514e88')
+  assert.equal(await hash(v2), '8392c13529c07bb51a633440293d3e0d3554b1099fe3c2d911828d771bb051b8')
+  let owner: WorkspaceStorage = await openWorkspaceStorage(config, { initialize: true, dataDirectory, secretKeyFile: keyFile })
+  let app: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined
+  const rows = async (kind: 'state' | 'archive' | 'manifest' | 'installation', area: string) =>
+    (await owner.storage.list(kind, range(area))).map(row => ({ key: row.key, revision: row.revision, value: row.value }))
+  const only = async (area: Awaited<ReturnType<NonNullable<typeof app>['host']['area']>>) => {
+    const listed = await area.list()
+    assert.equal(listed.length, 1)
+    const view = listed[0]!
+    return { plugin: view.plugin, version: view.version, enabled: view.enabled, status: view.status }
+  }
+  try {
+    // 0. direct storage-seam writes: a conditional save compares the recorded revision and
+    // refuses a conflicting insert, a stale revision and a stale removal.
+    await owner.reset()
+    const probe = { kind: 'state' as const, key: 'org-a/probe/s7/value', value: { probe: 1 } }
+    assert.deepEqual(await owner.storage.save({ ...probe, expected: 'absent' }), { saved: true, revision: 1 })
+    assert.deepEqual(await owner.storage.save({ ...probe, expected: 'absent' }), { saved: false })
+    assert.deepEqual(await owner.storage.save({ ...probe, value: { probe: 2 }, expected: 0 }), { saved: false })
+    assert.deepEqual(await owner.storage.save({ ...probe, value: { probe: 2 }, expected: 1 }), { saved: true, revision: 2 })
+    assert.deepEqual(await owner.storage.read('state', probe.key), { key: probe.key, revision: 2, value: { probe: 2 } })
+    assert.equal((await owner.storage.list('state', range('org-a'))).length, 1)
+    assert.equal(await owner.storage.remove('state', probe.key, 1), false)
+    assert.equal(await owner.storage.remove('state', probe.key, 2), true)
+    assert.equal(await owner.storage.read('state', probe.key), undefined)
+    const seamStart = { kind: 'started', id: 's7-start', area: 'org-a', at: 1, activity: 's7', root: 's7-root',
+      subject: { kind: 'person', id: 'alice' }, target: 's7/probe', effect: 'read', objects: [] } as const
+    const seamFinish = { kind: 'finished', id: 's7-finish', area: 'org-a', at: 2, activity: 's7',
+      plugin: 'ivy/counter', result: 'done', objects: [] } as const
+    await owner.history.append(seamStart)
+    await owner.history.append(seamFinish)
+    const seamHistory = await owner.history.query({ area: 'org-a' }, 10)
+    assert.deepEqual(seamHistory.map(line => line.id).sort(), ['s7-finish', 's7-start'])
+    t.diagnostic(JSON.stringify({ step: 'seam-writes', cas: 'refused', history: seamHistory.length }))
+    await owner.reset()
+
+    // 1. two users, two areas: each area has its own owner, its own write and its own rows.
+    app = await openWorkspaceApplication(owner, { capabilities, rights })
+    const a = await app.host.area('org-a')
+    const b = await app.host.area('org-b')
+    const pa = await a.preview('file:' + v1, alice)
+    assert.equal(pa.manifest.id, 'ivy/counter')
+    assert.equal((await a.install(pa.preview, alice)).status, 'selected')
+    assert.deepEqual(await a.call('ivy/counter/write', { value: 7 }, alice), { value: 7 })
+    assert.deepEqual(await a.call('ivy/counter/read', {}, alice), { value: 7, format: 'count' })
+    const pb = await b.preview('file:' + v1, bob)
+    assert.equal((await b.install(pb.preview, bob)).status, 'selected')
+    assert.deepEqual(await b.call('ivy/counter/write', { value: 11 }, bob), { value: 11 })
+    assert.deepEqual(await b.call('ivy/counter/read', {}, bob), { value: 11, format: 'count' })
+    assert.equal(await code(() => a.preview('file:' + v1, bob)), 'not-allowed')
+    assert.equal(await code(() => b.preview('file:' + v1, alice)), 'not-allowed')
+    assert.deepEqual(await a.call('ivy/counter/read', {}, alice), { value: 7, format: 'count' })
+    assert.equal((await rows('state', 'org-a')).length, 1)
+    assert.equal((await rows('state', 'org-b')).length, 1)
+    t.diagnostic(JSON.stringify({ step: 'two-areas', a: { value: 7, format: 'count' }, b: { value: 11, format: 'count' } }))
+
+    // 2. org-a removes its plugin keeping its data; org-b keeps running untouched.
+    const removalA = await a.previewRemoval('ivy/counter', alice)
+    assert.ok(removalA.choices.includes('keep') && removalA.choices.includes('delete'))
+    assert.equal((await a.remove(removalA.preview, alice, 'keep')).status, 'removed')
+    assert.deepEqual(await a.list(), [])
+    assert.ok(await until(async () => (await rows('archive', 'org-a')).length === 1), 'keep must retain the archive')
+    assert.deepEqual(await only(b), { plugin: 'ivy/counter', version: '1.0.0', enabled: true, status: 'running' })
+    assert.deepEqual(await b.call('ivy/counter/read', {}, bob), { value: 11, format: 'count' })
+    const beforeLoss = {
+      stateA: await rows('state', 'org-a'), archiveA: await rows('archive', 'org-a'),
+      stateB: await rows('state', 'org-b'), archiveB: await rows('archive', 'org-b'),
+    }
+    assert.equal(beforeLoss.stateA.length, 1)
+    assert.equal(beforeLoss.archiveA.length, 1)
+    assert.equal(beforeLoss.stateB.length, 1)
+    assert.equal(beforeLoss.archiveB.length, 0)
+    t.diagnostic(JSON.stringify({ step: 'keep-a', state: beforeLoss.stateA.length, archive: beforeLoss.archiveA.length }))
+
+    // 3. ownership loss: the in-flight write and the queued late write are refused, the Host
+    // call after the loss fails, and a second owner is refused while the first lives.
+    await assert.rejects(openWorkspaceStorage(config, { dataDirectory }), /workspace-test-owner-busy/)
+    const firstState = beforeLoss.stateA[0]!
+    const inspector = new Client(config)
+    await inspector.connect()
+    try {
+      const active = assert.rejects(owner.holdForTest(15))
+      const lateError = owner.storage.save({ kind: 'state', key: firstState.key, value: 'late-write-old-owner', expected: firstState.revision })
+        .then(() => { throw new Error('late write must be refused') }, (error: unknown) => String(error))
+      const deadline = Date.now() + 5000
+      for (;;) {
+        const row = await inspector.query<{ waiting: boolean }>(
+          "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND state='active' AND query LIKE 'SELECT pg_sleep%') AS waiting",
+          [owner.backendPid, owner.applicationName],
+        )
+        if (row.rows[0]?.waiting === true) break
+        if (Date.now() >= deadline) throw new Error('workspace-test-active-query-not-observed')
+        await new Promise(resolve => setTimeout(resolve, 10))
+      }
+      const terminated = await inspector.query<{ ended: boolean }>(
+        "SELECT pg_terminate_backend(pid) AS ended FROM pg_stat_activity WHERE pid=$1 AND application_name=$2 AND datname='postgres' AND usename='ef_owner' AND state='active' AND query LIKE 'SELECT pg_sleep%'",
+        [owner.backendPid, owner.applicationName],
+      )
+      assert.equal(terminated.rows[0]?.ended, true)
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        await Promise.race([owner.lost, new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('workspace-test-owner-loss-not-observed')), 5000)
+        })])
+      } finally { if (timer !== undefined) clearTimeout(timer) }
+      await active
+      const lateMessage = await lateError
+      assert.match(lateMessage, /owner-lost|Connection terminated/)
+      t.diagnostic(JSON.stringify({ step: 'owner-loss-inflight-write', refused: lateMessage }))
+    } finally { await inspector.end() }
+    const lostCall = await code(() => b.call('ivy/counter/write', { value: 99 }, bob))
+    assert.notEqual(lostCall, 'done')
+    t.diagnostic(JSON.stringify({ step: 'owner-loss', call: lostCall }))
+    const closed = await app.close()
+    assert.equal(closed.complete, true)
+    assert.equal(closed.settled, true)
+    app = undefined
+
+    // 4. recovery after the loss on the same PostgreSQL data: a successor owner observes the
+    // same state and archive rows in both areas and refuses a write through the lost owner.
+    const oldOwner = owner
+    owner = await openWorkspaceStorage(config, { dataDirectory, secretKeyFile: keyFile })
+    const successor = owner
+    assert.deepEqual({
+      stateA: await rows('state', 'org-a'), archiveA: await rows('archive', 'org-a'),
+      stateB: await rows('state', 'org-b'), archiveB: await rows('archive', 'org-b'),
+    }, beforeLoss)
+    await assert.rejects(oldOwner.storage.save({ kind: 'state', key: firstState.key, value: 'late-with-old-owner', expected: firstState.revision }), /owner-lost/)
+    let reopened: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined = await openWorkspaceApplication(successor, { capabilities, rights })
+    try {
+      const a2 = await reopened.host.area('org-a')
+      const b2 = await reopened.host.area('org-b')
+      assert.deepEqual(await a2.list(), [])
+      assert.deepEqual(await only(b2), { plugin: 'ivy/counter', version: '1.0.0', enabled: true, status: 'running' })
+      assert.deepEqual(await b2.call('ivy/counter/read', {}, bob), { value: 11, format: 'count' })
+      t.diagnostic(JSON.stringify({ step: 'successor', state: beforeLoss.stateA.length + beforeLoss.stateB.length, archive: beforeLoss.archiveA.length }))
+      const report = await reopened.close()
+      assert.equal(report.complete, true)
+      assert.equal(report.settled, true)
+      reopened = undefined
+    } finally {
+      if (reopened !== undefined) await reopened.close()
+      await successor.close()
+      await successor.cleanupExecution()
+    }
+
+    // 5. recovery after a clean restart on the same PostgreSQL data: the kept archive and the
+    // state of both areas survive, reuse restores the old value through the new archive, and
+    // the other area stays exactly as it was.
+    owner = await openWorkspaceStorage(config, { dataDirectory, secretKeyFile: keyFile })
+    assert.deepEqual({
+      stateA: await rows('state', 'org-a'), archiveA: await rows('archive', 'org-a'),
+      stateB: await rows('state', 'org-b'), archiveB: await rows('archive', 'org-b'),
+    }, beforeLoss)
+    let restarted: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined = await openWorkspaceApplication(owner, { capabilities, rights })
+    try {
+      const a3 = await restarted.host.area('org-a')
+      const b3 = await restarted.host.area('org-b')
+      assert.deepEqual(await a3.list(), [])
+      const reuse = await a3.preview('file:' + v2, alice)
+      assert.equal(reuse.reuse?.version, '1.0.0')
+      assert.deepEqual(reuse.choices, ['reuse'])
+      assert.equal((await a3.install(reuse.preview, alice, 'reuse')).status, 'selected')
+      assert.deepEqual(await only(a3), { plugin: 'ivy/counter', version: '2.0.0', enabled: true, status: 'running' })
+      assert.deepEqual(await a3.call('ivy/counter/read', {}, alice), { value: 7, format: 'amount' })
+      assert.equal((await rows('archive', 'org-a')).length, 0)
+      assert.deepEqual(await only(b3), { plugin: 'ivy/counter', version: '1.0.0', enabled: true, status: 'running' })
+      assert.deepEqual(await b3.call('ivy/counter/read', {}, bob), { value: 11, format: 'count' })
+      assert.equal(await code(() => a3.preview('file:' + v1, bob)), 'not-allowed')
+      t.diagnostic(JSON.stringify({ step: 'restart-reuse', a: { value: 7, format: 'amount' }, b: { value: 11, format: 'count' } }))
+      const report = await restarted.close()
+      assert.equal(report.complete, true)
+      assert.equal(report.settled, true)
+      restarted = undefined
+    } finally { if (restarted !== undefined) await restarted.close() }
+
+    // 6. the delete path removes only its own area; the neighbouring area keeps its state.
+    owner = await openWorkspaceStorage(config, { dataDirectory, secretKeyFile: keyFile })
+    let final: Awaited<ReturnType<typeof openWorkspaceApplication>> | undefined = await openWorkspaceApplication(owner, { capabilities, rights })
+    try {
+      const a4 = await final.host.area('org-a')
+      const b4 = await final.host.area('org-b')
+      const bState = await rows('state', 'org-b')
+      const removal = await a4.previewRemoval('ivy/counter', alice)
+      assert.equal((await a4.remove(removal.preview, alice, 'delete')).status, 'removed')
+      assert.deepEqual(await a4.list(), [])
+      assert.ok(await until(async () => (await rows('archive', 'org-a')).length === 0), 'delete-mode archive cleanup must settle')
+      assert.deepEqual(await rows('state', 'org-b'), bState)
+      assert.deepEqual(await only(b4), { plugin: 'ivy/counter', version: '1.0.0', enabled: true, status: 'running' })
+      assert.deepEqual(await b4.call('ivy/counter/read', {}, bob), { value: 11, format: 'count' })
+      t.diagnostic(JSON.stringify({ step: 'delete-scoped', a: { list: (await a4.list()).length }, b: bState.length }))
+      const report = await final.close()
+      assert.equal(report.complete, true)
+      assert.equal(report.settled, true)
+      final = undefined
+      await rm(marker)
+    } finally { if (final !== undefined) await final.close() }
+    setTimeout(() => process.exit(0), 250).unref()
+  } finally {
+    if (app !== undefined) {
+      const report = await app.close()
+      assert.equal(report.complete, true)
+      assert.equal(report.settled, true)
+    }
+  }
+})
