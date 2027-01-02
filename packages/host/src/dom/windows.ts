@@ -43,7 +43,9 @@ function install(document: Document, trusted: (event: Event) => boolean): State 
     if (!trusted(event)) {return}
     state.gesture = { at: Date.now(), target: event.target }
     state.active = true
-    queueMicrotask(() => { state.active = false })
+    // A real engine checkpoints microtasks between event listeners; the delivered action
+    // stays current for this turn only, so a timer scheduled by the action is not an action.
+    setTimeout(() => { state.active = false }, 0)
   }
   for (const type of ["pointerdown", "click", "keydown"]) {document.addEventListener(type, record, true)}
   document.addEventListener("keydown", (event) => {
