@@ -1,0 +1,178 @@
+// Synthetic TEST: actual Notes Electron window, installed History tab and the independent Journal.
+// Staged beside the existing C3 TEST app; this changes no transport or author archive.
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { mkdtemp, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import test from 'node:test'
+import type { Page } from 'playwright'
+import { openDesktop, desktopsClosed } from './e2e/desktop-harness.ts'
+
+const app = process.env['EF_C33_TEST_APP']
+const input = process.env['EF_C33_INPUT']
+const parent = process.env['EF_AUTHOR_DATA_PARENT']
+assert.ok(app?.startsWith('/') && input?.startsWith('/') && parent?.startsWith('/'), 'absolute TEST inputs required')
+const paths = { app: app as string, input: input as string, parent: parent as string }
+
+const artifacts = [
+  ['acme.plugin.tgz', '7f7183b07f858b87acc461bbd2f5393d8df5bc61c936b89f8f2daf27447878b0'],
+  ['bob.plugin.tgz', 'd808924ee5c3af8d5a70acdc40317a9da11948aa79cb709eeaed42ee0b14b750'],
+  ['journal.plugin.tgz', '8d9297cee3466bf37da63a4b3077065a0c513096f94059005d2ee58844f28b5b'],
+] as const
+
+type Desktop = Awaited<ReturnType<typeof openDesktop>>
+
+async function checkArtifacts(): Promise<void> {
+  for (const [name, expected] of artifacts) {
+    assert.equal(createHash('sha256').update(await readFile(join(paths.input, name))).digest('hex'), expected, name)
+  }
+}
+
+const decision = (page: Page) => page.getByRole('dialog', { name: 'Important permission decision', exact: true })
+
+/** Answer every question that the ordinary window raises, until none is visible. */
+async function answerQuestions(page: Page, pick: (heading: string, buttons: readonly string[]) => string | undefined): Promise<string[]> {
+  const dialog = decision(page)
+  const answered: string[] = []
+  for (let index = 0; index < 8; index++) {
+    try { await dialog.waitFor({ state: 'visible', timeout: 4000 }) } catch { break }
+    const heading = (await dialog.getByRole('heading').innerText()).trim()
+    const buttons = await dialog.getByRole('button').allInnerTexts()
+    const wanted = pick(heading, buttons)
+    if (wanted === undefined) break
+    await dialog.getByRole('button', { name: wanted, exact: true }).click()
+    answered.push(heading + ' -> ' + wanted)
+    await page.waitForTimeout(250)
+  }
+  return answered
+}
+
+const allow = (heading: string, buttons: readonly string[]): string | undefined =>
+  buttons.find(button => button.startsWith('Always allow ')) ??
+  buttons.find(button => button.startsWith('session ')) ??
+  buttons.find(button => button.startsWith('once '))
+const refuse = (_heading: string, buttons: readonly string[]): string | undefined =>
+  buttons.find(button => button.startsWith('Refuse '))
+
+async function openWithJournal(): Promise<{ desktop: Desktop; page: Page; data: string }> {
+  const data = await mkdtemp(join(paths.parent, 'visible-author-'))
+  process.stdout.write(`Retained synthetic TEST data: ${data}\n`)
+  const desktop = await openDesktop(paths.app, data, 'local', true)
+  const page = desktop.window
+  const modal = decision(page)
+  await modal.waitFor({ timeout: 20000 })
+  await modal.getByRole('heading', { name: 'test/projects.readHistory', exact: true }).waitFor()
+  await modal.getByRole('button', { name: 'once test/projects.readHistory', exact: true }).click()
+  await modal.waitFor({ state: 'detached', timeout: 10000 })
+  const projects = page.getByRole('region', { name: 'Projects', exact: true })
+  await projects.getByRole('article', { name: 'History', exact: true }).waitFor()
+  assert.equal(await projects.getByRole('article', { name: 'Journal', exact: true }).count(), 0)
+  await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
+  const install = page.getByRole('region', { name: 'Install plugin', exact: true })
+  await install.getByLabel('Package file source', { exact: true }).fill('file:' + join(paths.input, 'journal.plugin.tgz'))
+  await install.getByRole('button', { name: 'Preview package', exact: true }).click()
+  const preview = install.getByRole('article', { name: 'Installation preview', exact: true })
+  await preview.getByRole('heading', { name: 'independent/journal 1.0.0', exact: true }).waitFor()
+  await preview.getByText('Digest: sha256:71ef03b20450f3b0f368d50232d33a2336a1dea7e43296656ccea784e930f067', { exact: true }).waitFor()
+  await preview.getByRole('button', { name: 'Install fresh', exact: true }).click()
+  const selected = install.getByRole('status').filter({ hasText: 'Installation: selected' })
+  const check = install.getByRole('button', { name: 'Check installation status', exact: true })
+  const deadline = Date.now() + 30000
+  while (await selected.count() === 0 || !(await selected.isVisible())) {
+    const alerts = await install.getByRole('alert').allTextContents()
+    if (alerts.length > 0) throw new Error('installation-alert: ' + alerts.join('; '))
+    if (Date.now() >= deadline) throw new Error('installation-selection-timeout')
+    if (await check.isEnabled()) await check.click()
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  const row = page.getByRole('listitem', { name: 'independent/journal', exact: true })
+  await row.getByText('independent/journal 1.0.0: running', { exact: true }).waitFor()
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+  await projects.getByRole('article', { name: 'Journal', exact: true }).waitFor({ timeout: 20000 })
+  assert.equal(await projects.getByRole('article', { name: 'History', exact: true }).count(), 0)
+  return { desktop, page, data }
+}
+
+const noteButtons = (page: Page) =>
+  page.getByRole('region', { name: 'Note list', exact: true }).getByRole('button').allInnerTexts()
+
+async function closeDesktop(desktop: Desktop): Promise<void> {
+  await desktop.close()
+  assert.equal(desktop.i8bReceipts().filter(receipt => receipt.kind === 'c33-close-complete').length, 1, 'Host and borrowed stores must settle')
+  assert.equal(desktopsClosed(), true)
+}
+
+test('ordinary Notes window refuses the Journal write without permission', { timeout: 120000 }, async () => {
+  await checkArtifacts()
+  const { desktop, page } = await openWithJournal()
+  let failure: unknown
+  try {
+    const journal = page.getByRole('region', { name: 'Projects', exact: true }).getByRole('article', { name: 'Journal', exact: true })
+    await journal.getByRole('button', { name: 'Create a task', exact: true }).click()
+    const answers = await answerQuestions(page, refuse)
+    process.stdout.write('Refusal decisions: ' + JSON.stringify(answers) + '\n')
+    assert.deepEqual(answers.map(entry => entry.split(' -> ')[0]), ['app/issues.create', 'acme/projects/create-task'])
+    await page.waitForTimeout(800)
+    assert.deepEqual(await noteButtons(page), [], 'a refused permission must not create a record')
+  } catch (error) { failure = error }
+  finally {
+    try { await closeDesktop(desktop) } catch (cleanup) {
+      if (failure !== undefined) throw new AggregateError([failure, cleanup], 'visible-author-refusal-and-cleanup-failed')
+      throw cleanup
+    }
+  }
+  if (failure !== undefined) throw failure
+})
+
+test('ordinary Notes window shows Journal, writes one [Journal] record and restores History', { timeout: 120000 }, async () => {
+  await checkArtifacts()
+  const { desktop, page } = await openWithJournal()
+  let failure: unknown
+  try {
+    const journal = page.getByRole('region', { name: 'Projects', exact: true }).getByRole('article', { name: 'Journal', exact: true })
+    const projects = page.getByRole('region', { name: 'Projects', exact: true })
+    // First action requests its permissions; the call is refused until they are granted.
+    await journal.getByRole('button', { name: 'Create a task', exact: true }).click()
+    const first = await answerQuestions(page, allow)
+    process.stdout.write('First decisions: ' + JSON.stringify(first) + '\n')
+    assert.deepEqual(first.map(entry => entry.split(' -> ')[0]), ['app/issues.create', 'acme/projects/create-task'])
+    await page.waitForTimeout(500)
+    assert.deepEqual(await noteButtons(page), [], 'an unanswered action must not write before its grants')
+    // Second action reaches the real acme handler; the Journal wrapper is asked for its own grant.
+    await journal.getByRole('button', { name: 'Create a task', exact: true }).click()
+    const second = await answerQuestions(page, allow)
+    process.stdout.write('Second decisions: ' + JSON.stringify(second) + '\n')
+    await page.waitForTimeout(800)
+    const afterSecond = await noteButtons(page)
+    process.stdout.write('Notes after second action: ' + JSON.stringify(afterSecond) + '\n')
+    // Third action now runs through the permitted Journal wrapper.
+    await journal.getByRole('button', { name: 'Create a task', exact: true }).click()
+    await answerQuestions(page, allow)
+    await page.waitForTimeout(800)
+    const afterThird = await noteButtons(page)
+    process.stdout.write('Notes after third action: ' + JSON.stringify(afterThird) + '\n')
+    assert.equal(afterThird.filter(title => title.startsWith('[Journal] ')).length, 1, 'the real action writes one Journal record')
+    assert.ok(afterThird.includes('[Journal] Review history'))
+    const before = afterThird.length
+    await journal.getByRole('button', { name: 'Create a task', exact: true }).click()
+    await answerQuestions(page, allow)
+    await page.waitForTimeout(800)
+    const afterFourth = await noteButtons(page)
+    assert.equal(afterFourth.length, before + 1, 'each real action has exactly one effect')
+    assert.equal(afterFourth.filter(title => title === '[Journal] Review history').length, 2)
+    await page.getByRole('tab', { name: 'Plugins', exact: true }).click()
+    const row = page.getByRole('listitem', { name: 'independent/journal', exact: true })
+    await row.getByRole('button', { name: 'Disable', exact: true }).click()
+    await row.getByRole('button', { name: 'Enable', exact: true }).waitFor()
+    await page.getByRole('tab', { name: 'Notes', exact: true }).click()
+    await projects.getByRole('article', { name: 'History', exact: true }).waitFor({ timeout: 20000 })
+    assert.equal(await projects.getByRole('article', { name: 'Journal', exact: true }).count(), 0)
+  } catch (error) { failure = error }
+  finally {
+    try { await closeDesktop(desktop) } catch (cleanup) {
+      if (failure !== undefined) throw new AggregateError([failure, cleanup], 'visible-author-and-cleanup-failed')
+      throw cleanup
+    }
+  }
+  if (failure !== undefined) throw failure
+})
