@@ -26,8 +26,8 @@ test("review requests bind the authenticated actor and exact connection, and det
   await Effect.runPromise(Effect.provide(Effect.gen(function* () {
     const { feature } = yield* Roots
     const first = yield* channel(), second = yield* channel()
-    const alice = yield* feature.open("work", { kind: "person", id: "alice" }, first.send)
-    const bob = yield* feature.open("work", { kind: "person", id: "bob" }, second.send)
+    const alice = yield* feature.open({ area: "work", by: { kind: "person", id: "alice" }, send: first.send })
+    const bob = yield* feature.open({ area: "work", by: { kind: "person", id: "bob" }, send: second.send })
     for (const [connection, wire] of [[alice, first], [bob, second]] as const) {
       connection.receive(JSON.stringify({ kind: "hello", format: 1 })); yield* wire.next
       connection.receive(JSON.stringify({ kind: "ask", id: 1, command: "preview", args: { source: "file:plugin.tgz" } }))

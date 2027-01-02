@@ -294,7 +294,7 @@ export function connectionsOf(dependencies: FactoryDependencies<ConnectionsPorts
   const { close, isClosed } = connectionLifecycle(sessions)
   const port: Connections<AssetDelivery> = {
     close,
-    open: (id, subject, send, display, owned) => openConnection({ dependencies, context, settings, sessions, isClosed, id, subject, send, display, owned }),
+    open: ({ area: id, by: subject, send, display, owned }) => openConnection({ dependencies, context, settings, sessions, isClosed, id, subject, send, display, owned }),
   }
   return { port, close }
 }

@@ -25,14 +25,14 @@ test("claim facet requires explicit owner opt-in and closes with its connection"
     const writer = yield* channel()
     const captured: { facet?: ClaimFacet } = {}
     const claimScope = { packageDigest: `sha256:${"1".repeat(64)}`, contribution: "a/plugin/page", view: 0, part: "web" as const }
-    const denied = yield* Effect.exit(feature.open("work", by, writer.send, { claimScope, claims: value => { captured.facet = value } }))
+    const denied = yield* Effect.exit(feature.open({ area: "work", by, send: writer.send, display: { claimScope, claims: value => { captured.facet = value } } }))
     assert.equal(denied._tag, "Failure")
     assert.equal(captured.facet, undefined)
     const assets = { acquire: () => undefined, sendFrame: async () => {}, onRetired: () => () => {} }
-    const unscoped = yield* Effect.exit(feature.open("work", by, writer.send, { assets, claims: value => { captured.facet = value } }))
+    const unscoped = yield* Effect.exit(feature.open({ area: "work", by, send: writer.send, display: { assets, claims: value => { captured.facet = value } } }))
     assert.equal(unscoped._tag, "Failure")
     assert.equal(captured.facet, undefined)
-    const connection = yield* feature.open("work", by, writer.send, { assets, claimScope, claims: value => { captured.facet = value } })
+    const connection = yield* feature.open({ area: "work", by, send: writer.send, display: { assets, claimScope, claims: value => { captured.facet = value } } })
     assert.ok(captured.facet)
     assert.deepEqual(Object.keys(connection).sort(), ["close", "receive"])
     yield* Effect.promise(connection.close)
@@ -41,10 +41,10 @@ test("claim facet requires explicit owner opt-in and closes with its connection"
     assert.ok(closedFacet)
     yield* Effect.promise(() => assert.rejects(closedFacet.issue({ from: { reference: "missing" }, view: 0, part: "web" })))
     const failed: { facet?: ClaimFacet } = {}
-    const refused = yield* Effect.exit(feature.open("work", by, writer.send, { assets, claimScope, claims: value => {
+    const refused = yield* Effect.exit(feature.open({ area: "work", by, send: writer.send, display: { assets, claimScope, claims: value => {
       failed.facet = value
       throw new Error("test callback failed")
-    } }))
+    } } }))
     assert.equal(refused._tag, "Failure")
     assert.ok(failed.facet)
     const failedFacet = failed.facet
@@ -70,8 +70,10 @@ test("trusted claim scope follows the resolved source and is detached before use
     const scope: { packageDigest: string; contribution: string; view: number; part: "web" | "style" } = {
       packageDigest: digest, contribution: "a/plugin/page", view: 0, part: "web",
     }
-    const connection = yield* feature.open("work", { kind: "person", id: "alice" }, writer.send,
-      { assets, claimScope: scope, claims: facet => { captured.facet = facet } })
+    const connection = yield* feature.open({
+      area: "work", by: { kind: "person", id: "alice" }, send: writer.send,
+      display: { assets, claimScope: scope, claims: facet => { captured.facet = facet } },
+    })
     scope.contribution = "other/plugin/page"
     receive(connection, { kind: "hello", format: 1 }); yield* writer.next
     receive(connection, { kind: "watch", id: 1, topic: { part: "place", place: "page" } })
@@ -102,8 +104,8 @@ test("the native module authenticates each attachment and resolves prepared call
     const { feature } = yield* Roots
     const first = yield* channel()
     const second = yield* channel()
-    const alice = yield* feature.open("work", { kind: "person", id: "alice" }, first.send)
-    const bob = yield* feature.open("work", { kind: "person", id: "bob" }, second.send)
+    const alice = yield* feature.open({ area: "work", by: { kind: "person", id: "alice" }, send: first.send })
+    const bob = yield* feature.open({ area: "work", by: { kind: "person", id: "bob" }, send: second.send })
     receive(alice, { kind: "hello", format: 1 }); yield* first.next
     receive(bob, { kind: "hello", format: 1 }); yield* second.next
     receive(alice, { kind: "watch", id: 1, topic: { part: "place", place: "page" } })
@@ -161,7 +163,7 @@ test("two authenticated people receive only their own questions, permissions, se
     const { feature } = yield* Roots
     for (const [person, other] of [["alice", "bob"], ["bob", "alice"]] as const) {
       const wire = yield* channel()
-      const connection = yield* feature.open("work", { kind: "person", id: person }, wire.send)
+      const connection = yield* feature.open({ area: "work", by: { kind: "person", id: person }, send: wire.send })
       receive(connection, { kind: "hello", format: 1 }); yield* wire.next
       let id = 0
       for (const topic of [{ part: "questions" }, { part: "permissions", plugin: "a/plugin" }, { part: "settings", plugin: "a/plugin", owner: "person" }]) {
@@ -194,7 +196,7 @@ test("raw place frames omit settings metadata for a source without host/settings
   await Effect.runPromise(Effect.provide(Effect.gen(function* () {
     const raw = yield* Queue.unbounded<string>()
     const { feature } = yield* Roots
-    const connection = yield* feature.open("work", { kind: "person", id: "private-person" }, (text) => { Queue.offerUnsafe(raw, text) })
+    const connection = yield* feature.open({ area: "work", by: { kind: "person", id: "private-person" }, send: (text) => { Queue.offerUnsafe(raw, text) } })
     receive(connection, { kind: "hello", format: 1 }); yield* Queue.take(raw)
     for (const [id, topic] of [[1, { part: "commands" }], [2, { part: "place", place: "page" }]] as const) {
       receive(connection, { kind: "watch", id, topic })
@@ -224,7 +226,7 @@ test("ordinary draft policy is a copied trusted connection input, never a page a
   await Effect.runPromise(Effect.provide(Effect.gen(function* () {
     const { feature } = yield* Roots
     const wire = yield* channel()
-    const connection = yield* feature.open("work", { kind: "person", id: "alice" }, wire.send, { ordinaryDraftFields: fields })
+    const connection = yield* feature.open({ area: "work", by: { kind: "person", id: "alice" }, send: wire.send, display: { ordinaryDraftFields: fields } })
     fields[0]!.field = "/mutated"
     receive(connection, { kind: "hello", format: 1 }); yield* wire.next
     receive(connection, { kind: "watch", id: 1, topic: { part: "commands" } })
@@ -257,10 +259,14 @@ test("partially acquired child subscriptions unwind on failure and interruption 
       const { feature } = yield* Roots
       const signal = new AbortController()
       let owner: import("../../../src/features/connections/contracts/connections.ts").OpeningOwner | undefined
-      const connection = yield* feature.open("work", { kind: "person", id: "alice" }, () => {}, { openInstance: {
-        place: "a/plugin/point", contribution: described.contribution, target: "a/plugin/run", input: {}, signal: signal.signal,
-        current: () => !signal.signal.aborted, onRevoked: () => {},
-      } }, (value) => { owner = value })
+      const connection = yield* feature.open({
+        area: "work", by: { kind: "person", id: "alice" }, send: () => {},
+        display: { openInstance: {
+          place: "a/plugin/point", contribution: described.contribution, target: "a/plugin/run", input: {}, signal: signal.signal,
+          current: () => !signal.signal.aborted, onRevoked: () => {},
+        } },
+        owned: (value) => { owner = value },
+      })
       assert.ok(owner !== undefined)
       const child = yield* Effect.forkChild(owner.openChild("a/plugin/point", {}, described.contribution))
       yield* Effect.promise(() => entered.promise)
@@ -295,10 +301,14 @@ test("child claims retain exact source and wait for held verified reads on close
       let owner: import("../../../src/features/connections/contracts/connections.ts").OpeningOwner | undefined
       const assets = { acquire: () => ({ read: async () => { entered.resolve(); await release.promise; return new Uint8Array([1]) }, close: async () => { closed += 1 } }),
         sendFrame: async () => {}, onRetired: () => () => {} }
-      const connection = yield* feature.open("work", { kind: "person", id: "alice" }, () => {}, { assets, openInstance: {
-        place: "a/plugin/point", contribution: described.contribution, target: "a/plugin/run", input: {}, signal: signal.signal,
-        current: () => !signal.signal.aborted, onRevoked: () => {},
-      } }, (value) => { owner = value })
+      const connection = yield* feature.open({
+        area: "work", by: { kind: "person", id: "alice" }, send: () => {},
+        display: { assets, openInstance: {
+          place: "a/plugin/point", contribution: described.contribution, target: "a/plugin/run", input: {}, signal: signal.signal,
+          current: () => !signal.signal.aborted, onRevoked: () => {},
+        } },
+        owned: (value) => { owner = value },
+      })
       assert.ok(owner !== undefined)
       const child = yield* owner.openChild("a/plugin/point", {}, childItem.contribution)
       const receipt = yield* Effect.promise(() => child.assets.issue(0, "web"))

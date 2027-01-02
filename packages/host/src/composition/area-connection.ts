@@ -10,5 +10,12 @@ export const areaConnection = (options: {
   readonly connections: Connections<AssetDelivery>
   readonly area: string
 }): Pick<Area<ConnectionDisplayPolicy>, "connect"> => ({
-  connect: (by, send, display) => options.run(options.connections.open(options.area, by, send, display, testOpeningObserver(display))),
+  connect: (by, send, display) => {
+    const owned = testOpeningObserver(display)
+    return options.run(options.connections.open({
+      area: options.area, by, send,
+      ...(display === undefined ? {} : { display }),
+      ...(owned === undefined ? {} : { owned }),
+    }))
+  },
 })

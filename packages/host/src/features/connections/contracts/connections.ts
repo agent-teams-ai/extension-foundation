@@ -32,8 +32,15 @@ export interface OpeningOwner {
   readonly inspectChildren: (place: string, input: Json) => Effect.Effect<readonly NestedItem[], CommandFailure>
   readonly openChild: (place: string, input: Json, contribution: string) => Effect.Effect<ChildOpening, CommandFailure>
 }
+export interface OpenConnectionInput<Assets> {
+  readonly area: string
+  readonly by: Subject
+  readonly send: (text: string) => void
+  readonly display?: ConnectionDisplayPolicy<Assets>
+  readonly owned?: (owner: OpeningOwner) => void
+}
 export interface Connections<Assets> {
-  readonly open: (area: string, by: Subject, send: (text: string) => void, display?: ConnectionDisplayPolicy<Assets>, owned?: (owner: OpeningOwner) => void) => Effect.Effect<Connection, CommandFailure>
+  readonly open: (input: OpenConnectionInput<Assets>) => Effect.Effect<Connection, CommandFailure>
   /** Stops admission synchronously; observes the same retained cleanup on every invocation. */
   readonly close: () => Effect.Effect<void, HostError>
 }
