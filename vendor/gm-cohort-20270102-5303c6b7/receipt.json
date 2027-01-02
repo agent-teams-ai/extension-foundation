@@ -1,0 +1,119 @@
+{
+  "kind": "synthetic-local-pack-cohort",
+  "builtAt": "2027-01-02T09:30:00Z",
+  "qualification": "local TEST pack from named source commits; not npm publication, not Linux/Windows qualification, not an installed Host",
+  "sources": {
+    "get-modular": {
+      "commit": "5303c6b73c4807de64451d2e27e0809cf8340121",
+      "tree": "1e335217174c8be7f4f3e3c17a45631ce109ee28",
+      "unchangedSince": "d3795123d463a28bc264f220b32aeda24dbb109a (git diff -- packages/ is empty)"
+    },
+    "live-module-updates": {
+      "commit": "58e03be458be7806881e65db60beb1624182e4b0",
+      "tree": "c0ad1afc05e18d636a2c2e8e97fa9f0c244b799f",
+      "unchangedSince": "44ff77c30c918ab7fdf703230fbb209d921d0d1e for src/, package.json, pnpm-lock.yaml"
+    }
+  },
+  "environment": {
+    "os": "macOS 15.6.1 (24G90) arm64, Darwin 24.6.0",
+    "node": "v26.15.1",
+    "npm": "11.21.3",
+    "bun": "1.4.3",
+    "pnpmGetModular": "11.20.0",
+    "pnpmLiveModuleUpdates": "11.28.10",
+    "typescript": "7.0.2"
+  },
+  "builderSha256": {
+    "node": "c0dead66f989a13ca56dffaac5be02fc61423807fcdbf8ed2bf11870649ec3d8",
+    "bun": "28c7dd0a06916aba284d570ef44a2d70e9c538eaf2ba58dfe0910525563b3f79",
+    "pnpm11.20.0Cli": "67b035e322203961795e8e34ca63a08c37a4386eda94107fb3d28f3246d882ad"
+  },
+  "commands": {
+    "get-modular": [
+      "git clone --no-hardlinks <get-modular> gm && git -C gm checkout 5303c6b73c4807de64451d2e27e0809cf8340121",
+      "bun install --frozen-lockfile",
+      "bun run assembly:build",
+      "bun run resources:build",
+      "bun run conformance:build",
+      "bun run effect:build",
+      "# temporarily set root packageManager to pnpm@11.20.0, then restore",
+      "pnpm --dir packages/core pack --pack-destination <out>",
+      "pnpm --dir packages/assembly pack --pack-destination <out>",
+      "pnpm --dir packages/resources pack --pack-destination <out>",
+      "pnpm --dir packages/conformance pack --pack-destination <out>",
+      "pnpm --dir packages/effect pack --pack-destination <out>"
+    ],
+    "live-module-updates": [
+      "git clone --no-hardlinks <live-module-updates> lmu && git -C lmu checkout 58e03be458be7806881e65db60beb1624182e4b0",
+      "pnpm install --frozen-lockfile --ignore-scripts",
+      "pnpm run build",
+      "pnpm pack --pack-destination <out>"
+    ]
+  },
+  "archives": [
+    {
+      "package": "@get-modular/core",
+      "version": "0.9.0",
+      "file": "get-modular-core-0.9.0.tgz",
+      "bytes": 53324,
+      "sha256": "799771dbb641c2172098819fa95e4fcdfb5d2216bd18d775eb7883e83dc1041a",
+      "sri": "sha512-H9ADTIknO5rxSoHrnXQJQiMLYYaterEW/qq+1YO3t8G8V9s0l/AoYM74nUwaCvbKekfyMJ0jCnacbgKsBoPViQ==",
+      "repeatable": "yes: two independent builds (clone + git archive) byte-identical"
+    },
+    {
+      "package": "@get-modular/assembly",
+      "version": "0.9.0",
+      "file": "get-modular-assembly-0.9.0.tgz",
+      "bytes": 44272,
+      "sha256": "85f2833cd2e21b23ab9211806b7a878e83d9d9ff2d7a422a8d74054e8b6047d4",
+      "sri": "sha512-vIaBWlv6rObP0ozb0uWXhXWA762UNnw7FqQfa/1xSQgXm7quNi8mj1dtHReg9Zdm4zMLaPtLUQlspPIRI/PdLQ==",
+      "repeatable": "yes: two independent builds (clone + git archive) byte-identical"
+    },
+    {
+      "package": "@get-modular/resources",
+      "version": "0.3.0",
+      "file": "get-modular-resources-0.3.0.tgz",
+      "bytes": 18715,
+      "sha256": "e53066c853502148f17f774389916eaeb1020a9300ad62b1410291c46cb2aab0",
+      "sri": "sha512-uqPnA5gdxy26c6HGxWA63UTRHSPaZLSXajP3GA88pFsshf/DEakFWqlX4kbbyTL//ZiioKW6hIh21AGn5tlxsw==",
+      "repeatable": "yes: two independent builds (clone + git archive) byte-identical"
+    },
+    {
+      "package": "@get-modular/conformance",
+      "version": "0.7.0",
+      "file": "get-modular-conformance-0.7.0.tgz",
+      "bytes": 36147,
+      "sha256": "4939c7dbf8ad9c27f18ec97499291527e9bf33f5f4562cb6e54d45b1ad100200",
+      "sri": "sha512-H8AJV9ky4RJCp0NiMpKGsnf5dFUtdEUXUzwWQdWM7HaxwMROFBr5k7KSprJ+FP1/18z06ElLlAcvJqcJz8O3Sw==",
+      "repeatable": "content repeatable, container NOT: pnpm 11.20.0 pack emits peerDependencies keys in nondeterministic order",
+      "observedOtherSha256": [
+        "0effb592e013356e8bb7d984c543f2df934ef9ec010ee105fd1df94e59943f9d",
+        "cdbc9f95",
+        "e9ba22a181c34a059add4d50cc80aab7ef9edb3c6081bd0ed54fa3ff91f9e4c5"
+      ],
+      "note": "Only package/package.json peerDependencies key order differs between variants (verified for 0effb592); dist bytes identical. Canonical value above equals the 2027-01-01 section 1 archive and was reproduced from both builds."
+    },
+    {
+      "package": "@get-modular/effect",
+      "version": "0.4.0",
+      "file": "get-modular-effect-0.4.0.tgz",
+      "bytes": 45584,
+      "sha256": "edd9234698a83bd3985596fde30e2961b7bdd9542d2169836b6c1940431b3dbc",
+      "sri": "sha512-pTCri6zRym759lGFAxQX4FF5CHi//7wt1G9VRk4og46HwdA2On2z5ypzlDQ0CGCu8ZgBxbZ3udyqHDGtLY/BmA==",
+      "repeatable": "yes: two independent builds (clone + git archive) byte-identical"
+    },
+    {
+      "package": "live-module-updates",
+      "version": "0.6.0",
+      "file": "live-module-updates-0.6.0.tgz",
+      "bytes": 56272,
+      "sha256": "bb63ce51778e5db3ac91c0a2f2d62d59a5da9a4bb0eee2e4d5d1a6a5692da08b",
+      "sri": "sha512-vXI7+fQZUbvn7bvIvTG4QsSUzBXbIqiXxiKDlOBE5G2U/SGJ8M/hf+1RQJ3wFZv86/vPqGbnqyT7PEoQRx+A/g==",
+      "repeatable": "yes: two independent builds (clone + git archive) byte-identical"
+    }
+  ],
+  "priorCohort": {
+    "get-modularArchives": "byte-identical to the 2027-01-01 section 1 set (source packages/ unchanged between d3795123 and 5303c6b7)",
+    "liveModuleUpdatesArchive": "new bytes; dist files equal the 2027-01-01 pinned archive dbb47f08 (44ff77c); container differs because that archive kept packageManager/scripts key order from a different packer (npm pack)"
+  }
+}
