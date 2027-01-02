@@ -2,8 +2,8 @@ import { defineNeeds, defineOperation, defineSettings, defineState, http, secret
 import { Type } from "typebox";
 
 export const settings = defineSettings({
-  url: setting(Type.String(), { title: "Address", default: "https://127.0.0.1:1" }),
-  key: secret({ title: "Key", sendTo: [{ setting: "url" }] }),
+  url: setting(Type.String(), { title: "Address", default: "https://127.0.0.1:1", publicType: true }),
+  key: secret({ title: "Key", sendTo: [{ setting: "url" }], publicType: true }),
 })
 export const remote = http.request.with({ only: { to: [{ setting: "url" }] }, optional: true })
 export const send = defineOperation("dave/sender/send", {
