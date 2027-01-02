@@ -116,6 +116,7 @@ export function createViewContext(options: ViewContextOptions): { readonly ctx: 
   const ids = [...new Set(options.uses)]
   const operations = new Set(ids.filter((id) => id.split("/").length === 3))
   const call = (id: string) => (input: Json): Promise<Json> => closed ? refused() : whileLive(owned.signal, () => ports.call(id, input), options.abortFailure)
+  const content = options.ui.content
   const ctx: ViewContext = Object.freeze({
     ...capabilityApi(ids.filter((id) => !operations.has(id) && id !== "host/settings"), call),
     can: Object.freeze(Object.fromEntries(ids.map((id) => [id, true as const]))),
@@ -129,7 +130,7 @@ export function createViewContext(options: ViewContextOptions): { readonly ctx: 
       get root() { return options.ui.root },
       get styles() { return options.ui.styles },
       get overlay() { return options.ui.overlay },
-      get content() { return options.ui.content },
+      ...(content === undefined ? {} : { get content() { return content } }),
       place: <I>(element: PageElement, place: Place<I, unknown>, input: I) => options.ui.place(element, place, input),
       open: <I>(place: Place<I, { readonly title: string }>, opened: { readonly as: "window" | "menu" | "panel"; readonly input: I; readonly near?: PageElement }) => {
         if (closed) throw unavailable()

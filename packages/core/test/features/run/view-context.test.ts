@@ -191,6 +191,7 @@ test("view delegates a class UI's prototype accessors and place receiver", () =>
     get root() { return this.#document }
     get styles() { return this.#document.head }
     get overlay() { return this.#document.body }
+    get content() { return this.#document.body }
     place<I>(placed: PageElement, target: Place<I, unknown>, input: I) {
       this.#calls.push([placed, target, input])
       return release
@@ -204,6 +205,7 @@ test("view delegates a class UI's prototype accessors and place receiver", () =>
   assert.equal(view.ctx.ui.root, testDocument)
   assert.equal(view.ctx.ui.styles, testDocument.head)
   assert.equal(view.ctx.ui.overlay, testDocument.body)
+  assert.equal(view.ctx.ui.content, testDocument.body)
   const input = { title: "Board" }
   assert.equal(view.ctx.ui.place(element, point, input), release)
   assert.deepEqual(calls, [[element, point, input]])
