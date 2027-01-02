@@ -272,7 +272,9 @@ boundaries:
     dependencyMode: development
     roots:
       - fixtures/notes/e2e/typed-app-call-staged.test.ts
+      - fixtures/notes/e2e/c33-carrier.mjs
       - fixtures/notes/e2e/c33-installed.check.ts
+      - fixtures/notes/e2e/c33-pending-child.mjs
       - fixtures/notes/e2e/c33-electron-wiring.test.ts
       - fixtures/notes/e2e/c33-electron-wiring.ts
       - fixtures/notes/e2e/c33-renderer-setup.ts
