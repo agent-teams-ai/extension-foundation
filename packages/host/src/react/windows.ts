@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import type { PlacePoint } from "@extension-foundation/core/ui/react"
 import { Place } from "./place.ts"
 
-interface Entry { readonly key: number; readonly place: unknown; readonly input: unknown; readonly body: HTMLElement }
+export interface Entry { readonly key: number; readonly place: unknown; readonly input: unknown; readonly body: HTMLElement }
 export interface WindowStore {
   add(entry: Omit<Entry, "key">): number
   remove(key: number): void

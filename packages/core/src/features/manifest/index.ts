@@ -26,3 +26,6 @@ export type { OlderValue } from "./older-value.ts";
 export { collectionOutput } from "./collection-output.ts";
 export { matchesCollectionTarget } from "./collection-target.ts";
 export { isPublicSettingSchema, isPublicSettingSource } from "./public-settings.ts";
+
+export { contractMiss, unmetNeeds } from "./compatibility.ts";
+export type { UnmetNeed } from "./compatibility.ts";

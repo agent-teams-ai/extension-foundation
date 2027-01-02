@@ -407,6 +407,7 @@ boundaries:
       - fixtures/notes/e2e/package-reader-fixtures.ts
       - fixtures/notes/e2e/package-readers.test.ts
       - fixtures/notes/e2e/permissions.test.ts
+      - fixtures/notes/e2e/projects-rename/replay.mjs
       - fixtures/notes/e2e/process.ts
       - fixtures/notes/e2e/profile.test.ts
       - fixtures/notes/e2e/reuse.test.ts
@@ -2854,10 +2855,13 @@ boundaries:
       - packages/host/src/dom/index.ts
       - packages/host/src/dom/mount-view.ts
       - packages/host/src/dom/styles.ts
+      - packages/host/src/dom/window-content.ts
+      - packages/host/src/dom/windows.ts
     entrypoints:
       - packages/host/src/dom/choose-view.ts
       - packages/host/src/dom/index.ts
       - packages/host/src/dom/styles.ts
+      - packages/host/src/dom/windows.ts
     allow:
       boundaries:
         - package.extension.host.client
@@ -3908,6 +3912,7 @@ boundaries:
       - packages/host/src/react/native-field.ts
       - packages/host/src/react/place.ts
       - packages/host/src/react/view.ts
+      - packages/host/src/react/windows.ts
     entrypoints:
       - packages/host/src/react/index.ts
     allow:
@@ -3938,6 +3943,7 @@ boundaries:
         - react
         - react-dom
         - jsdom
+        - typebox
       builtins:
         - node:assert/strict
         - node:test

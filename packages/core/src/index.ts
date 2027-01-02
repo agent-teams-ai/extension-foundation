@@ -32,6 +32,8 @@ export type {
 } from "./features/manifest/index.ts";
 export type { ManifestContractDependencySchema, ManifestContractReferenceSchema } from "./features/manifest/index.ts";
 export { canonicalJson, collectionOutput, manifestSchema, matchesCollectionTarget, schemaWords } from "./features/manifest/index.ts";
+export { contractMiss, unmetNeeds } from "./features/manifest/index.ts";
+export type { UnmetNeed } from "./features/manifest/index.ts";
 export { describeCapability, describePlugin, withoutTexts, operationShape, collectionShape, collectionContract } from "./features/describe/index.ts";
 export type { BuiltFile, BuiltView, DescribeInput, DescribedCapability, DescribeResult, Installed } from "./features/describe/index.ts";
 export type { Change, ManifestReading } from "./features/manifest/index.ts";

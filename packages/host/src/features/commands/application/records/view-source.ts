@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { withheldOf } from "../../domain/missing.ts"
+import { withheldOf } from "./missing.ts"
 import type { Resolved, Source, ViewArea, ViewSources } from "../ports/views.ts"
 /** Reads authoritative identity, then checks the actual running registration and its contract needs after that await. */
 export const resolveSource = (ports: ViewSources, state: ViewArea, source: Source) => Effect.gen(function* () {
