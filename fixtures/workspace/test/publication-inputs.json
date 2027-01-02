@@ -23,7 +23,7 @@
     "workspace/application-data.ts": "f5aebae5a28728934b1edbd1f9e4f2ae04333a1a599b94a7b1d32c5a612c8b1e",
     "workspace/application-policy.ts": "c3aca6393f388d3e18df476fae239a3cc806478427d76fb67162d748798bab7c",
     "workspace/verified-loader.ts": "95dc18251d64b901a957fe648409e9e393aff42d0b4d3806ab8c2841d926ab46",
-    "contracts.ts": "81255e7fc109cab36f722b18d63a6be0c1e7a6ccd507da1e8429289ad40e2555"
+    "contracts.ts": "0bcd35a711eaad85fac2407776979992d02ded477733177a074e2617d64fae14"
   },
   "provenance": {
     "kind": "derived-test-archives",

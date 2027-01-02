@@ -13,7 +13,7 @@ const readHistory = describeCapability(readHistoryCapability, hash)
 const projectInput = Compile(shapes.projectsRead.input)
 const taskInput = Compile(shapes.issuesCreate.input)
 const historyInput = Compile(readHistoryInput)
-const projectKinds = new Set([readProject.object?.type, createIssue.object?.type, readHistory.object?.type])
+const projectKinds = new Set([readProject.object?.type, createIssue.object?.type, readHistory.object?.type, createTask.op])
 export const contracts: WorkspaceContracts = {
   readProject, createTask: createIssue, readHistory,
   permittedActions: [createTask.op], writeActions: [createTask.op, createIssue.id],

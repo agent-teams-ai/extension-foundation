@@ -83,7 +83,7 @@ SHA
 (cd "$repo" && sha256sum -c <<'SHA'
 35c1a2d9b1e376095e68b39aa4b4ca79b670897a99ccc50cda56754cb26e7b8d  fixtures/notes/e2e/p43-notes-owner.ts.template
 dc67978a8081404d3504aadea76f7793687f9bc1e952e35208c62d971d3b2164  fixtures/notes/e2e/asset-owner.ts
-81255e7fc109cab36f722b18d63a6be0c1e7a6ccd507da1e8429289ad40e2555  fixtures/workspace/test/contracts.ts.fixture
+0bcd35a711eaad85fac2407776979992d02ded477733177a074e2617d64fae14  fixtures/workspace/test/contracts.ts.fixture
 aba5c4714828dbb48bc5bb6bdc4313bd07059212f9ae4760abd3da15cd857392  fixtures/workspace/src/plugin-storage.ts
 fa7fa6d837603ef21fcbf5eb37ea349422ea507022ec2da9b94b93417d056ef4  fixtures/workspace/src/application.ts
 f5aebae5a28728934b1edbd1f9e4f2ae04333a1a599b94a7b1d32c5a612c8b1e  fixtures/workspace/src/application-data.ts
